@@ -478,6 +478,19 @@
     .story-nav:hover { background: rgba(62,165,106,0.6); }
     .story-nav.prev { left: 12px; }
     .story-nav.next { right: 12px; }
+	<!-- стрелка назад -->
+    <button class="story-nav prev" onclick="prevSlide()" aria-label="Предыдущий слайд">
+       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+         <polyline points="15 18 9 12 15 6"></polyline>
+       </svg>
+    </button>
+	
+	<!-- стрелка вперёд -->
+    <button class="story-nav next" onclick="nextSlide()" aria-label="Следующий слайд">
+       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+         <polyline points="9 18 15 12 9 6"></polyline>
+       </svg> 
+    </button>
 
     .story-slides {
       flex: 1;
@@ -1109,7 +1122,7 @@
     </div>
 
     <section class="hero-desktop" id="hero">
-      <video autoplay muted loop playsinline src="public/video/hero.MP4"></video>
+      <video autoplay muted loop playsinline src="public/video/hero.mp4"></video>
       <div class="hero-content">
         <div class="hero-badge" id="desktopStatusBadge" onclick="openSchedule('delivery')">
           <span class="status-dot"></span>
@@ -1225,7 +1238,7 @@
   <!-- ================= MOBILE ================= -->
   <div class="mobile-only">
     <div class="hero-mobile" id="heroMobile">
-      <video autoplay muted loop playsinline src="public/video/hero.MP4"></video>
+      <video autoplay muted loop playsinline src="public/video/hero.mp4"></video>
       <div class="hero-mobile-top">
         <button class="glass circle" aria-label="Меню" onclick="openSideMenu()">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -1471,11 +1484,6 @@
         <input type="tel" id="phoneInput" class="phone-input" placeholder="(999) 123-45-67" maxlength="15" inputmode="numeric" autocomplete="tel">
       </div>
       <button class="phone-submit" id="phoneSubmit" onclick="submitPhone()" disabled>Получить код</button>
-      <div id="codeVerifyBlock" style="display: none; margin-top: 15px;">
-  <p style="margin-bottom:10px; color:#a0d97a; font-size:14px; text-align:center;">Введите код из Telegram</p>
-  <input type="text" id="verifyCodeInput" class="phone-input" placeholder="123456" maxlength="6" style="margin-bottom:15px; text-align:center; letter-spacing:5px; font-size:20px; width: 100%;">
-  <button class="phone-submit" id="verifySubmitBtn" onclick="verifyCode()" style="margin-bottom:0;">Подтвердить</button>
-</div>
       <div class="phone-legal">
         Продолжая, вы соглашаетесь с <a href="#" onclick="event.preventDefault(); openLegal()">юридическими документами</a>
       </div>
@@ -1511,7 +1519,6 @@
   </div>
 
   <script type="module">
-    console.log("Скрипт начал загружаться!");
     // ============ МЕНЮ ============
     const menu = [
       { id: 1, name: 'Скрембл/Глазунья/Омлет', desc: 'Лосось слабосоленый, авокадо, черри, подсушенная чиабата, лист салата', price: 650, image: 'public/images/dishes/scrembl.jpg', tag: null, cat: 'later' },
@@ -1547,7 +1554,7 @@
         time: '20:00 – 02:00',
         emoji: '🎷',
         media: [
-          { type: 'video', src: 'public/video/DJ INNOXI.MP4', poster: 'public/video/DJ INNOXI.jpg'},
+          { type: 'video', src: 'public/video/DJ INNOXI.mp4', poster: 'public/video/DJ INNOXI.jpg'},
         ]
       },
       {
@@ -1559,7 +1566,7 @@
         time: '20:00 – 02:00',
         emoji: '🍷',
         media: [
-          { type: 'video', src: 'public/video/misha.MP4', poster: 'public/video/misha.jpg'},
+          { type: 'video', src: 'public/video/misha.mp4', poster: 'public/video/misha.jpg'},
         ]
       },
       {
@@ -1763,7 +1770,14 @@
       if (currentSlideIndex > 0) {
         currentSlideIndex--;
         switchSlide();
-      }
+      } else {
+	if (currentStoryIndex - 1);
+	  openStory(currentStoryIndex - 1);
+	  setTimeout(() => {
+	    currentSlideIndex = events[currentStoryIndex].media.length - 1;
+	    switchSlide();
+	  }, 50);
+	}
     };
 
     function switchSlide() {
@@ -1891,8 +1905,7 @@
       document.getElementById('cartDrawer').classList.remove('open');
       document.body.style.overflow = '';
     };
-    
-    console.log("Дошел до бокового меню!");
+
     // ============ БОКОВОЕ МЕНЮ ============
     window.openSideMenu = function() {
       document.getElementById('sideMenuOverlay').classList.add('open');
@@ -1956,78 +1969,14 @@
         document.body.style.overflow = '';
       }
     };
-    window.showCodeInputStep = function() {
-  // Скрываем поле телефона и кнопку "Получить код"
-  document.getElementById('phoneInput').parentElement.style.display = 'none';
-  document.getElementById('phoneSubmit').style.display = 'none';
-  
-  // Показываем блок для кода
-  const codeBlock = document.getElementById('codeVerifyBlock');
-  if (codeBlock) {
-    codeBlock.style.display = 'block';
-  }
-};
-    window.verifyCode = async function() {
-  const codeInput = document.getElementById('verifyCodeInput');
-  const code = codeInput ? codeInput.value : '';
-  
-  if (code.length < 4) {
-    showToast('Введите код полностью', '⚠️');
-    return;
-  }
-
-  // Берем номер телефона, который сохранили при отправке
-  const phone = window.pendingPhone; 
-
-  try {
-    const response = await fetch('/api/check-code', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: phone, code: code })
-    });
-    
-    const data = await response.json();
-    console.log("ОТВЕТ ОТ СЕРВЕРА ПРИ ПРОВЕРКЕ:", data);
-    
-    if (data.valid) {
-      showToast('Успешный вход!', '✅');
-      closePhone(); // Закрываем модалку
-      // Здесь можно перезагрузить страницу или обновить интерфейс
-      setTimeout(() => location.reload(), 1500);
-    } else {
-      showToast('Неверный код. Попробуйте снова.', '❌');
-    }
-  } catch (err) {
-    showToast('Ошибка сети при проверке кода', '⚠️');
-  }
-};
-    window.submitPhone = async function() {
+    window.submitPhone = function() {
       const input = document.getElementById('phoneInput');
       const val = input ? input.value.replace(/\D/g, '') : '';
-      if (val.length !== 10) return;
-
-      const phoneNumber = '+7' + val;
-      const btn = document.getElementById('phoneSubmit');
-
-      if (btn) btn.disabled = true;
-
-      try {
-        const response = await fetch('/api/send-code', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json'},
-          body: JSON.stringify({ phone: phoneNumber })
-        });
-
-        const data = await response.json();
-
-        showCodeInputStep(); // Всегда открываем окно ввода кода
-
-if (data.success) {
-  showToast('✓ Код отправлен', '📱');
-} else {
-  showToast('Ошибка, но окно открыто', '⚠️');
-}
-};
+      if (val.length === 10) {
+        showToast('✓ Код отправлен на номер +7 ' + val, '📱');
+        closePhone();
+      }
+    };
     function validatePhone() {
       const input = document.getElementById('phoneInput');
       const btn = document.getElementById('phoneSubmit');
@@ -2069,7 +2018,7 @@ if (data.success) {
     };
 
     // ============ ОТПРАВКА В TELEGRAM ============
-    const TG_ENDPOINT = '/api/send';
+    const TG_ENDPOINT = 'public/api/send';
 
     window.submitBooking = async function(e) {
       e.preventDefault();
@@ -2522,33 +2471,6 @@ if (data.success) {
     document.addEventListener('DOMContentLoaded', () => {
       document.body.style.overflow = '';
     });
-    document.addEventListener('DOMContentLoaded', () => {
-    const btn = document.getElementById('phoneSubmit');
-    if (btn) {
-        // Убираем возможный атрибут disabled
-        btn.disabled = false; 
-        
-        // Намертво привязываем клик
-        btn.onclick = function(e) {
-            e.preventDefault(); // Останавливаем стандартное поведение
-            submitPhone();
-        };
-    }
-});
-    // Принудительная привязка кнопки при загрузке страницы
-document.addEventListener('DOMContentLoaded', () => {
-  const btn = document.getElementById('phoneSubmit');
-  if (btn) {
-    // Сначала убедимся, что она не заблокирована
-    btn.disabled = false;
-    
-    // Перезаписываем событие клика
-    btn.onclick = function(e) {
-      e.preventDefault(); // Предотвращаем перезагрузку страницы
-      submitPhone();      // Вызываем вашу функцию
-    };
-  }
-});
   </script>
 </body>
 </html>
