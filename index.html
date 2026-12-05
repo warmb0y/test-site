@@ -657,6 +657,51 @@
     .step h3 { font-size: 17px; font-weight: 500; margin-bottom: 8px; }
     .step p { font-size: 14px; color: var(--muted); line-height: 1.5; }
 
+    .restaurant-map {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 50px 60px;
+    }
+    .restaurant-map-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      margin-bottom: 24px;
+    }
+    .restaurant-map-title {
+      font-family: 'Cormorant Garamond';
+      font-size: clamp(30px, 4vw, 44px);
+      font-weight: 500;
+    }
+    .restaurant-map-address {
+      color: var(--muted);
+      font-family: 'Lora';
+      font-size: 14px;
+    }
+    .restaurant-map-frame {
+      display: block;
+      width: 100%;
+      height: 360px;
+      border: 1px solid rgba(62, 165, 106, 0.18);
+      border-radius: 22px;
+      background: #0d1f15;
+    }
+    .restaurant-map-link {
+      display: inline-block;
+      margin-top: 14px;
+      color: var(--green-light);
+      font-family: 'Lora';
+      font-size: 14px;
+      text-decoration: none;
+    }
+    .restaurant-map-link:hover { text-decoration: underline; }
+    @media (max-width: 900px) {
+      .restaurant-map { padding: 36px 20px; }
+      .restaurant-map-frame { height: 300px; }
+    }
+
     /* ---------- FOOTER ---------- */
     footer { padding: 60px 60px 40px; border-top: 1px solid rgba(62, 165, 106, 0.1); max-width: 1400px; margin: 0 auto; }
     .footer-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px; margin-bottom: 40px; }
@@ -1225,6 +1270,14 @@
       </div>
     </section>
 
+    <section class="restaurant-map" aria-labelledby="restaurantMapTitleDesktop">
+      <div class="restaurant-map-head">
+        <h2 class="restaurant-map-title" id="restaurantMapTitleDesktop">Как нас найти</h2>
+        <p class="restaurant-map-address">ул. Центральный б-р. д. 4, 6 этаж</p>
+      </div>
+      <iframe class="restaurant-map-frame" title="Карта: ресторан Эль Крыша" src="https://yandex.ru/map-widget/v1/?ll=38.977648%2C55.804607&z=16&pt=38.977648%2C55.804607%2Cpm2rdm" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+      <a class="restaurant-map-link" href="https://yandex.ru/maps/org/el_krysha/6568639182/?ll=38.977648%2C55.804607&z=16" target="_blank" rel="noopener noreferrer">Открыть в Яндекс Картах →</a>
+    </section>
 
     <footer id="contacts">
       <div class="footer-grid">
@@ -1312,6 +1365,15 @@
 
     <div class="cat-scroll" id="catScroll"></div>
     <div class="menu-list-mobile" id="mobileMenuList"></div>
+
+    <section class="restaurant-map" aria-labelledby="restaurantMapTitleMobile">
+      <div class="restaurant-map-head">
+        <h2 class="restaurant-map-title" id="restaurantMapTitleDesktop">Как нас найти</h2>
+        <p class="restaurant-map-address">ул. Центральный б-р. д. 4, 6 этаж</p>
+      </div>
+      <iframe class="restaurant-map-frame" title="Карта: ресторан Эль Крыша" src="https://yandex.ru/map-widget/v1/?ll=38.977648%2C55.804607&z=16&pt=38.977648%2C55.804607%2Cpm2rdm" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+      <a class="restaurant-map-link" href="https://yandex.ru/maps/org/el_krysha/6568639182/?ll=38.977648%2C55.804607&z=16" target="_blank" rel="noopener noreferrer">Открыть в Яндекс Картах →</a>
+    </section>
 
     <footer class="footer-mobile" id="contactsMobile">
       <div class="footer-mobile-grid">
