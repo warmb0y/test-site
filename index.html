@@ -36,17 +36,17 @@
         radial-gradient(ellipse 52% 48% at 83% 26%, rgba(20, 70, 45, 0.22), transparent 100%),
         radial-gradient(ellipse 44% 52% at 56% 92%, rgba(15, 55, 35, 0.18), transparent 100%),
         radial-gradient(ellipse 30% 30% at 72% 75%, rgba(8, 35, 20, 0.14), transparent 100%);*/
-      font-family: 'Cormorant Garamond', sans-serif;
+      font-family: 'Cormorant Garamond';
       color: var(--text);
       overflow-x: hidden;
     }
 
     h1,h2,h3 {
-      font-family: 'Montserrat', sans-serif;
+      font-family: 'Montserrat';
     }
 
     .subtitle {
-      font-family: 'Lora', sans-serif;
+      font-family: 'Lora';
     }
 
     .desktop-only { display: block; }
@@ -199,7 +199,7 @@
       display: flex; align-items: center; gap: 12px; color: var(--text);
       text-decoration: none; font-size: 16px; padding: 10px 0;
       transition: color 0.2s; background: transparent; border: none;
-      font-family: 'Cormorant Garamond', sans-serif; cursor: pointer; text-align: left;
+      font-family: 'Cormorant Garamond'; cursor: pointer; text-align: left;
     }
     .side-menu-link:hover { color: var(--green-light); }
     .side-menu-link svg { color: var(--muted); transition: color 0.2s; }
@@ -215,7 +215,7 @@
     }
     .social-link:hover { background: var(--green); color: #05100a; transform: translateY(-2px); }
 
-    .side-menu-phone { font-size: 16px; font-weight: 500; color: var(--green-light); text-decoration: none; margin-top: 8px; display: inline-block; }
+    .side-menu-phone { font-size: 16px; font-family: 'Montserrat'; font-weight: 500; color: var(--green-light); text-decoration: none; margin-top: 8px; display: inline-block; }
     .side-menu-phone:hover { text-decoration: underline; }
 
     /* ---------- HERO ---------- */
@@ -238,7 +238,7 @@
     .hero-badge {
       display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 20px;
       background: var(--green-soft); border: 1px solid rgba(62, 165, 106, 0.35);
-      font-size: 13px; color: var(--green-light); margin-bottom: 24px;
+      font-size: 16px; color: var(--green-light); margin-bottom: 24px;
       animation: fadeRise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
       cursor: pointer; transition: background 0.2s, border-color 0.2s;
     }
@@ -253,7 +253,7 @@
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
 
     .hero-title {
-      font-family: 'Cormorant Garamond', sans-serif;
+      font-family: 'Cormorant Garamond';
       font-size: clamp(34px, 6.5vw, 52px); font-weight: 500; line-height: 1.0;
       letter-spacing: -0.035em; margin-bottom: 20px;
       animation: fadeRise 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
@@ -265,7 +265,7 @@
     }
 
     .hero-sub {
-      font-family: 'Lora', sans-serif; font-size: 15px; color: var(--muted); line-height: 1.5; max-width: 520px;
+      font-family: 'Lora'; font-size: 15px; color: var(--muted); line-height: 1.5; max-width: 520px;
       margin-bottom: 130px; animation: fadeRise 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both;
     }
 
@@ -281,7 +281,7 @@
     }
     .hero-stat .num { color: #f9e79f; font-size: 34px; font-weight: 500; letter-spacing: -0.02em; }
     .hero-stat .num .cur { font-size: 18px; color: var(--muted); }
-    .hero-stat .lbl { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .hero-stat .lbl { font-size: 16px; color: var(--muted); margin-top: 4px; }
 
     .rating-link { text-decoration: none; color: inherit; display: inline-block; transition: transform 0.2s; }
     .rating-link:hover { transform: translateY(-2px); }
@@ -298,9 +298,9 @@
     /* ---------- SECTIONS ---------- */
     section.block { padding: 50px 60px; max-width: 1400px; margin: 0 auto; }
     .section-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 44px; flex-wrap: wrap; gap: 20px; }
-    .section-title { font-family: 'Cormorant Garamond', sans-serif; font-size: clamp(34px, 4.5vw, 52px); font-weight: 500; letter-spacing: -0.025em; line-height: 1.05; }
+    .section-title { font-family: 'Cormorant Garamond'; font-size: clamp(34px, 4.5vw, 52px); font-weight: 500; letter-spacing: -0.025em; line-height: 1.05; }
     .section-title .muted { background: linear-gradient(135deg, #f9e79f, #4ab97a); -webkit-text-fill-color: transparent; background-clip: text; color: var(--muted); font-weight: 400; font-style: italic; }
-    .section-desc { font-family: 'Lora', sans-serif; color: var(--muted); font-size: 13px; max-width: 420px; line-height: 1.5; }
+    .section-desc { font-family: 'Lora'; color: var(--muted); font-size: 13px; max-width: 420px; line-height: 1.5; }
 
     /* ---------- STORIES (АФИША) ---------- */
     .stories-grid {
@@ -377,7 +377,7 @@
       max-width: 200px;
     }
     .story-date-mini {
-      font-family: 'Lora', sans-serif;
+      font-family: 'Lora';
       font-size: 14px;
       color: var(--muted);
       margin-top: 4px;
@@ -602,7 +602,7 @@
     .dish-img img { width: 100%; height: 100%; object-fit: cover; }
 
     .dish-name { font-size: 16px; font-weight: 500; letter-spacing: -0.01em; }
-    .dish-desc { font-size: 13px; font-family: 'Lora', sans-serif; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+    .dish-desc { font-size: 13px; font-family: 'Lora'; color: var(--muted); margin-top: 4px; line-height: 1.4; }
     .dish-bottom { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 10px; }
     .dish-price { font-size: 16px; font-weight: 500; letter-spacing: -0.01em; }
     .dish-price .cur { font-size: 15px; color: var(--muted); }
@@ -641,8 +641,8 @@
       border: 1px solid rgba(62, 165, 106, 0.28); display: flex; align-items: center;
       justify-content: center; font-size: 26px; margin-bottom: 6px;
     }
-    .delivery-card h3 { font-family: 'Cormorant Garamond', sans-serif; font-size: 16px; font-weight: 500; }
-    .delivery-card p { font-family: 'Lora', sans-serif; font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .delivery-card h3 { font-family: 'Cormorant Garamond'; font-size: 16px; font-weight: 500; }
+    .delivery-card p { font-family: 'Lora'; font-size: 13px; color: var(--muted); line-height: 1.5; }
     .delivery-num { position: absolute; top: 20px; right: 20px; font-size: 44px; font-weight: 500; color: rgba(62, 165, 106, 0.1); letter-spacing: -0.04em; }
 
     /* ---------- STEPS ---------- */
@@ -656,7 +656,7 @@
     footer { padding: 60px 60px 40px; border-top: 1px solid rgba(62, 165, 106, 0.1); max-width: 1400px; margin: 0 auto; }
     .footer-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px; margin-bottom: 40px; }
     .footer-col h4 { font-size: 16px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text); margin-bottom: 18px; font-weight: 500; }
-    .footer-col a { display: block; color: var(--muted); text-decoration: none; font-family: 'Cormorant Garamond', sans-serif; font-size: 15px; margin-bottom: 12px; opacity: 0.8; transition: opacity 0.2s, color 0.2s; }
+    .footer-col a { display: block; color: var(--muted); text-decoration: none; font-family: 'Cormorant Garamond'; font-size: 15px; margin-bottom: 12px; opacity: 0.8; transition: opacity 0.2s, color 0.2s; }
     .footer-col a:hover { opacity: 1; color: var(--green-light); }
     .footer-bottom { display: flex; justify-content: space-between; align-items: center; padding-top: 30px; border-top: 1px solid rgba(62, 165, 106, 0.1); font-size: 13px; color: var(--muted); flex-wrap: wrap; gap: 16px; }
 
@@ -742,16 +742,16 @@
     .booking-close:hover, .login-close:hover, .phone-close:hover, .schedule-close:hover { background: rgba(255,255,255,0.1); }
 
     .booking-modal h2, .login-modal h2, .phone-modal h2, .legal-modal h2, .schedule-modal h2 {
-      font-family:'Cormorant-Garamond', sans-serif; font-size: 16px; font-weight: 500; letter-spacing: -0.02em; margin-bottom: 8px;
+      font-family:'Cormorant-Garamond'; font-size: 16px; font-weight: 500; letter-spacing: -0.02em; margin-bottom: 8px;
     }
     .booking-modal p, .login-modal p, .phone-modal p {
-      font-family: 'Lora', sans-serif; font-size: 13px; color: var(--muted); margin-bottom: 28px; line-height: 1.5;
+      font-family: 'Lora'; font-size: 13px; color: var(--muted); margin-bottom: 28px; line-height: 1.5;
     }
 
     /* ---------- ФОРМА БРОНИРОВАНИЯ ---------- */
     .booking-form { display: flex; flex-direction: column; gap: 16px; }
     .form-group { display: flex; flex-direction: column; gap: 8px; position: relative; }
-    .form-group label { font-family: 'Montserrat', sans-serif; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; margin-left: 4px; }
+    .form-group label { font-family: 'Montserrat'; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; margin-left: 4px; }
     .input-wrapper { position: relative; display: flex; align-items: center; }
     .input-icon { position: absolute; left: 18px; width: 20px; height: 20px; color: var(--muted); transition: color 0.3s; z-index: 3; cursor: pointer; }
     .input-icon:hover { color: var(--text); }
@@ -1075,7 +1075,7 @@
         <div class="side-menu-section">
           <div class="side-menu-title">Контакты</div>
           <a href="tel:+79854818434" class="side-menu-phone">+7 (985) 481-84-34</a>
-          <div style="font-size: 16px; font-family: 'Cormorant Garamond', sans-serif; color: var(--muted); margin-top: 8px; line-height: 1.5;">
+          <div style="font-size: 16px; font-family: 'Cormorant Garamond'; color: var(--muted); margin-top: 8px; line-height: 1.5;">
             ул. Центральный б-р. д. 4, 6 этаж<br>
             ВС-ЧТ: с 12:00 до 00:00<br>
             ПТ-СБ: с 12:00 до 02:00
@@ -1193,7 +1193,7 @@
           <a href="#" class="logo" style="margin-bottom:16px;">
               <img src="public/images/logo1.png" alt="Эль Крыша" style="height: 60px; width: auto; object-fit: contain;">
           </a>
-          <p style="color:var(--muted);font-family:'Lora',sans-serif; font-size:13px;line-height:1.6;max-width:320px;">
+          <p style="color:var(--muted);font-family:'Lora'; font-size:13px;line-height:1.6;max-width:320px;">
             Авторская кухня и тёплая атмосфера. Готовим из свежих продуктов и доставляем по всему городу.
           </p>
         </div>
