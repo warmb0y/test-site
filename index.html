@@ -26,7 +26,8 @@
       --radius-card: 24px;
     }
 
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; scroll-padding-top: 92px; }
+    section.block, footer[id], .delivery-card[id] { scroll-margin-top: 92px; }
 
     body {
       min-height: 100vh;
@@ -476,6 +477,9 @@
       transition: background 0.2s;
     }
     .story-nav:hover { background: rgba(62,165,106,0.6); }
+    .story-pause { position:absolute; top:26px; left:16px; height:36px; padding:0 14px; border:0; border-radius:18px; background:rgba(0,0,0,.55); color:#fff; cursor:pointer; z-index:30; backdrop-filter:blur(10px); font:inherit; }
+    .story-pause:hover { background:rgba(0,0,0,.75); }
+    .story-viewer.is-paused .story-progress-fill { transition:none; }
     .story-nav.prev { left: 12px; }
     .story-nav.next { right: 12px; }
 
@@ -500,7 +504,7 @@
     .story-slide video {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
     }
     .story-slide .slide-placeholder {
       font-size: 120px;
@@ -1002,6 +1006,18 @@
       .time-grid { grid-template-columns: repeat(3, 1fr); }
     }
 
+    .menu-filter-row { display:flex; gap:10px; flex-wrap:wrap; margin:-18px 0 26px; }
+    .menu-filter { padding:10px 18px; border:1px solid rgba(127,217,160,.2); border-radius:22px; background:rgba(255,255,255,.04); color:var(--text); cursor:pointer; font:inherit; transition:background .2s,color .2s; }
+    .menu-filter.active, .menu-filter:hover { background:var(--green); color:#05170d; }
+    .dish-card[hidden] { display:none !important; }
+    .cart-minimum-note { color:var(--muted); font-size:13px; line-height:1.4; margin:0 0 12px; min-height:18px; }
+    .cookie-banner { position:fixed; right:24px; bottom:24px; z-index:850; width:min(440px,calc(100vw - 32px)); padding:20px; border:1px solid rgba(127,217,160,.25); border-radius:20px; background:rgba(8,18,12,.96); color:var(--text); box-shadow:0 16px 50px rgba(0,0,0,.5); backdrop-filter:blur(16px); }
+    .cookie-banner[hidden] { display:none; }
+    .cookie-banner p { margin:0 0 14px; color:var(--muted); font-size:14px; line-height:1.45; }
+    .cookie-actions { display:flex; gap:10px; flex-wrap:wrap; }
+    .cookie-actions button { min-height:40px; padding:0 16px; border:1px solid rgba(127,217,160,.25); border-radius:20px; background:rgba(255,255,255,.05); color:var(--text); cursor:pointer; font:inherit; }
+    .cookie-actions button:first-child { background:var(--green); color:#05170d; }
+    @media (max-width:600px) { .cookie-banner { left:16px; right:16px; bottom:90px; width:auto; } }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
@@ -1169,6 +1185,11 @@
           Выберите блюда и добавьте в корзину — мы приготовим и привезём в течение 45 минут.
         </p>
       </div>
+      <div class="menu-filter-row" aria-label="Фильтр блюд">
+        <button class="menu-filter active" data-filter="all" id="menu-all" onclick="filterMenu('all')">Все блюда</button>
+        <button class="menu-filter" data-filter="hit" id="menu-hit" onclick="filterMenu('hit')">Хиты</button>
+        <button class="menu-filter" data-filter="new" id="menu-new" onclick="filterMenu('new')">Новинки</button>
+      </div>
       <div class="menu-grid" id="menuGrid"></div>
     </section>
 
@@ -1180,8 +1201,8 @@
       </div>
       <div class="delivery-grid">
         <div class="delivery-card"><div class="delivery-num">01</div><div class="delivery-icon">⚡</div><h3>Быстрая доставка</h3><p>Привозим за 30–45 минут в пределах города. Курьеры следят за температурой блюд.</p></div>
-        <div class="delivery-card"><div class="delivery-num">02</div><div class="delivery-icon">🚚</div><h3>Бесплатно от 1500 ₽</h3><p>При заказе от 1500 ₽ доставка по городу — бесплатно. Минимальная сумма заказа - 1490₽.</p></div>
-        <div class="delivery-card"><div class="delivery-num">03</div><div class="delivery-icon">💳</div><h3>Удобная оплата</h3><p>Картой онлайн, наличными курьеру. Чек приходит на почту.</p></div>
+        <div class="delivery-card"><div class="delivery-num">02</div><div class="delivery-icon">🚚</div><h3>Минимальный заказ 1490 ₽</h3><p>Доставка стоит 149 ₽. При заказе от 1500 ₽ доставка по городу бесплатная.</p></div>
+        <div class="delivery-card" id="payment"><div class="delivery-num">03</div><div class="delivery-icon">💳</div><h3>Удобная оплата</h3><p>Картой онлайн, наличными курьеру. Чек приходит на почту.</p></div>
         <div class="delivery-card"><div class="delivery-num">04</div><div class="delivery-icon">🕐</div><h3>Работаем ежедневно</h3><p>С 12:00 до 00:00 без выходных. Последний заказ принимаем в 22:30.</p></div>
       </div>
     </section>
@@ -1199,14 +1220,14 @@
         </div>
         <div class="footer-col">
           <h4>Меню</h4>
-          <a href="#menu">Все блюда</a>
-          <a href="#menu">Хиты</a>
-          <a href="#menu">Новинки</a>
+          <a href="#menu-all" onclick="filterMenu('all')">Все блюда</a>
+          <a href="#menu-hit" onclick="filterMenu('hit')">Хиты</a>
+          <a href="#menu-new" onclick="filterMenu('new')">Новинки</a>
         </div>
         <div class="footer-col">
           <h4>Сервис</h4>
           <a href="#delivery">Доставка</a>
-          <a href="#">Оплата</a>
+          <a href="#payment">Оплата</a>
         </div>
         <div class="footer-col">
           <h4>Контакты</h4>
@@ -1303,7 +1324,8 @@
     <div class="cart-footer">
       <div class="cart-row"><span>Доставка</span><span id="deliveryCost">0 ₽</span></div>
       <div class="cart-row total"><span>Итого</span><span id="cartTotal">0 ₽</span></div>
-      <button class="checkout-btn" id="checkoutBtn" onclick="checkout()" disabled>Оформить заказ</button>
+      <div class="cart-minimum-note" id="cartMinimumNote" role="status" aria-live="polite"></div>
+    <button class="checkout-btn" id="checkoutBtn" onclick="checkout()" disabled>Оформить заказ</button>
     </div>
   </div>
 
@@ -1311,6 +1333,7 @@
   <div class="story-viewer" id="storyViewer" onclick="if(event.target === this) closeStory()">
     <div class="story-viewer-inner">
       <div class="story-progress" id="storyProgress"></div>
+      <button class="story-pause" id="storyPauseBtn" onclick="toggleStoryPause()" aria-label="Поставить историю на паузу">Пауза</button>
       <button class="story-close" onclick="closeStory()" aria-label="Закрыть">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <line x1="18" y1="6" x2="6" y2="18"/>
@@ -1505,6 +1528,14 @@
     <span id="toastText">Добавлено в корзину</span>
   </div>
 
+  <aside class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Настройки cookie" hidden>
+    <p>Мы используем cookie и локальное хранилище, чтобы сайт и корзина работали корректно. Выберите, разрешить ли необязательные cookie.</p>
+    <div class="cookie-actions">
+      <button type="button" id="acceptCookies">Принять</button>
+      <button type="button" id="rejectCookies">Отклонить</button>
+    </div>
+  </aside>
+
   <script type="module">
     // ============ МЕНЮ ============
     const menu = [
@@ -1648,6 +1679,7 @@
     // ============ CART STATE ============
     let cart = [];
     const DELIVERY_FEE = 149;
+    const MIN_ORDER = 1490;
     const FREE_DELIVERY_FROM = 1500;
 
     function tagLabel(tag) {
@@ -1658,7 +1690,7 @@
     const menuGrid = document.getElementById('menuGrid');
     if (menuGrid) {
       menuGrid.innerHTML = menu.map((dish, i) => `
-        <div class="dish-card" style="animation-delay:${0.05 + i * 0.05}s">
+        <div class="dish-card" data-tag="${dish.tag || ''}" style="animation-delay:${0.05 + i * 0.05}s">
           ${dish.tag ? `<span class="dish-tag ${dish.tag}">${tagLabel(dish.tag)}</span>` : ''}
           <div class="dish-img">${dish.image ? `<img src="${dish.image}" alt="${dish.name}" loading="lazy">` : (dish.emoji || '🍽')}</div>
           <div>
@@ -1672,6 +1704,19 @@
         </div>
       `).join('');
     }
+
+    window.filterMenu = function(filter) {
+      document.querySelectorAll('.menu-filter').forEach(button => {
+        const active = button.dataset.filter === filter;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      document.querySelectorAll('#menuGrid .dish-card').forEach(card => {
+        card.hidden = filter !== 'all' && card.dataset.tag !== filter;
+      });
+      if (filter === 'all' || filter === 'hit' || filter === 'new') renderMobileMenu(filter);
+      document.querySelectorAll('.cat-chip').forEach(chip => chip.classList.remove('active'));
+    };
 
     // ============ RENDER STORIES ============
     function formatDate(dateStr) {
@@ -1710,10 +1755,17 @@
     let progressStartTime = 0;
     let progressElapsed = 0;
     let progressRaf = null;
+    let progressTick = null;
+    let progressPaused = false;
 
     window.openStory = function(index) {
+      if (!events[index]) return;
       currentStoryIndex = index;
       currentSlideIndex = 0;
+      progressPaused = false;
+      document.getElementById('storyViewer').classList.remove('is-paused');
+      const pauseButton = document.getElementById('storyPauseBtn');
+      if (pauseButton) { pauseButton.textContent = 'Пауза'; pauseButton.setAttribute('aria-label', 'Поставить историю на паузу'); }
       const ev = events[index];
       const viewer = document.getElementById('storyViewer');
       const slides = document.getElementById('storySlides');
@@ -1760,33 +1812,46 @@
     function startSlideProgress() {
       stopSlideProgress();
       const ev = events[currentStoryIndex];
+      if (!ev || !ev.media[currentSlideIndex]) return;
       const slide = ev.media[currentSlideIndex];
-      const progressFill = document.querySelector(`.story-progress-fill[data-idx="${currentSlideIndex}"]`);
-
-      document.querySelectorAll('.story-progress-fill').forEach((el, i) => {
-        if (i < currentSlideIndex) el.style.width = '100%';
-        else if (i === currentSlideIndex) el.style.width = '0%';
-        else el.style.width = '0%';
-      });
-
+      const progressFill = document.querySelector('.story-progress-fill[data-idx="' + currentSlideIndex + '"]');
+      document.querySelectorAll('.story-progress-fill').forEach((el, i) => { el.style.width = i < currentSlideIndex ? '100%' : '0%'; });
       const duration = slide.type === 'video' ? 8000 : 5000;
-      progressStartTime = performance.now();
       progressElapsed = 0;
-
+      progressStartTime = performance.now();
+      progressPaused = false;
       function tick(now) {
-        const elapsed = now - progressStartTime;
-        const pct = Math.min(100, (elapsed / duration) * 100);
-        if (progressFill) progressFill.style.width = pct + '%';
-
-        if (elapsed >= duration) {
-          stopSlideProgress();
-          nextSlide();
-          return;
-        }
+        const elapsed = progressElapsed + (now - progressStartTime);
+        if (progressFill) progressFill.style.width = Math.min(100, (elapsed / duration) * 100) + '%';
+        if (elapsed >= duration) { stopSlideProgress(); nextSlide(); return; }
         progressRaf = requestAnimationFrame(tick);
       }
+      progressTick = tick;
       progressRaf = requestAnimationFrame(tick);
     }
+
+    window.toggleStoryPause = function() {
+      const viewer = document.getElementById('storyViewer');
+      const button = document.getElementById('storyPauseBtn');
+      const video = document.querySelector('#storySlides .story-slide.active video');
+      if (!progressPaused) {
+        progressElapsed += performance.now() - progressStartTime;
+        progressPaused = true;
+        stopSlideProgress();
+        if (video) video.pause();
+        viewer.classList.add('is-paused');
+        button.textContent = 'Продолжить';
+        button.setAttribute('aria-label', 'Продолжить историю');
+      } else {
+        progressPaused = false;
+        progressStartTime = performance.now();
+        if (video) video.play().catch(() => {});
+        viewer.classList.remove('is-paused');
+        button.textContent = 'Пауза';
+        button.setAttribute('aria-label', 'Поставить историю на паузу');
+        if (progressTick) progressRaf = requestAnimationFrame(progressTick);
+      }
+    };
 
     function stopSlideProgress() {
       if (progressRaf) {
@@ -1797,6 +1862,8 @@
 
     window.closeStory = function() {
       stopSlideProgress();
+      progressPaused = false;
+      document.getElementById('storyViewer').classList.remove('is-paused');
       document.getElementById('storyViewer').classList.remove('open');
       document.body.style.overflow = '';
       document.querySelectorAll('#storySlides video').forEach(v => v.pause());
@@ -1820,14 +1887,12 @@
       if (currentSlideIndex > 0) {
         currentSlideIndex--;
         switchSlide();
-      } else {
-	if (currentStoryIndex - 1);
-	  openStory(currentStoryIndex - 1);
-	  setTimeout(() => {
-	    currentSlideIndex = events[currentStoryIndex].media.length - 1;
-	    switchSlide();
-	  }, 50);
-	}
+      } else if (currentStoryIndex > 0) {
+        const previousStoryIndex = currentStoryIndex - 1;
+        openStory(previousStoryIndex);
+        currentSlideIndex = events[previousStoryIndex].media.length - 1;
+        switchSlide();
+      }
     };
 
     function switchSlide() {
@@ -1845,6 +1910,19 @@
       startSlideProgress();
     }
 
+    const storySwipeArea = document.getElementById('storyViewer');
+    let storyTouchStartX = 0;
+    storySwipeArea.addEventListener('touchstart', event => {
+      if (event.target.closest('button')) return;
+      storyTouchStartX = event.changedTouches[0].clientX;
+    }, { passive: true });
+    storySwipeArea.addEventListener('touchend', event => {
+      if (event.target.closest('button')) return;
+      const distance = event.changedTouches[0].clientX - storyTouchStartX;
+      if (Math.abs(distance) < 50) return;
+      if (distance < 0) nextSlide(); else prevSlide();
+    }, { passive: true });
+
     // ============ RENDER MOBILE CATEGORIES ============
     const catScroll = document.getElementById('catScroll');
     if (catScroll) {
@@ -1857,7 +1935,7 @@
       const list = document.getElementById('mobileMenuList');
       if (!list) return;
       let items = menu;
-      if (filter === 'hit') items = menu.filter(d => d.tag === 'hit');
+      if (filter === 'hit' || filter === 'new') items = menu.filter(d => d.tag === filter);
       else if (filter !== 'all') items = menu.filter(d => d.cat === filter);
 
       list.innerHTML = items.map((dish, i) => `
@@ -1941,8 +2019,15 @@
       const totalEl = document.getElementById('cartTotal');
       if (totalEl) totalEl.textContent = `${total} ₽`;
 
+      const minimumNote = document.getElementById('cartMinimumNote');
+      const remaining = Math.max(0, MIN_ORDER - subtotal);
+      if (minimumNote) {
+        minimumNote.textContent = subtotal > 0 && remaining > 0
+          ? 'Добавьте ещё ' + remaining + ' ₽, чтобы оформить заказ (минимум ' + MIN_ORDER + ' ₽).'
+          : (subtotal === 0 ? 'Минимальная сумма заказа — ' + MIN_ORDER + ' ₽.' : 'Минимальная сумма заказа достигнута.');
+      }
       const checkout = document.getElementById('checkoutBtn');
-      if (checkout) checkout.disabled = cart.length === 0;
+      if (checkout) checkout.disabled = subtotal < MIN_ORDER;
     }
 
     window.openCart = function() {
@@ -2144,7 +2229,11 @@
     };
 
     window.checkout = async function() {
-      if (cart.length === 0) return;
+      const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      if (subtotal < MIN_ORDER) {
+        showToast('Добавьте ещё ' + (MIN_ORDER - subtotal) + ' ₽ для заказа', '🛒');
+        return;
+      }
       
       const btn = document.getElementById('checkoutBtn');
       const originalText = btn.textContent;
@@ -2152,7 +2241,8 @@
       btn.disabled = true;
 
       const itemsText = cart.map(item => `${item.name} x${item.qty} = ${item.price * item.qty} ₽`).join('\n');
-      const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const total = subtotal + (subtotal >= FREE_DELIVERY_FROM ? 0 : DELIVERY_FEE);
 
       try {
         const res = await fetch(TG_ENDPOINT, {
@@ -2161,6 +2251,7 @@
           body: JSON.stringify({
             type: 'order',
             items: itemsText,
+            subtotal: subtotal,
             total: total
           })
         });
@@ -2541,6 +2632,16 @@
         el.style.webkitBackdropFilter = `url(#${filterId}) blur(0.3px) saturate(1.3)`;
       }
     });
+
+    // ============ COOKIE CONSENT ============
+    const cookieBanner = document.getElementById('cookieBanner');
+    if (!localStorage.getItem('cookie-consent')) cookieBanner.hidden = false;
+    function saveCookieChoice(choice) {
+      localStorage.setItem('cookie-consent', choice);
+      cookieBanner.hidden = true;
+    }
+    document.getElementById('acceptCookies').addEventListener('click', () => saveCookieChoice('accepted'));
+    document.getElementById('rejectCookies').addEventListener('click', () => saveCookieChoice('rejected'));
 
     // ============ INIT ============
     updateCart();
