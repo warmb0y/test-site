@@ -2250,7 +2250,6 @@
       btn.disabled = true;
 
       const itemsText = cart.map(item => `${item.name} x${item.qty} = ${item.price * item.qty} ₽`).join('\n');
-      const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
       const total = subtotal + (subtotal >= FREE_DELIVERY_FROM ? 0 : DELIVERY_FEE);
 
       try {
