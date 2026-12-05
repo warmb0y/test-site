@@ -1773,6 +1773,10 @@
     let progressRaf = null;
     let progressTick = null;
     let progressPaused = false;
+    let storyHoldTimer = null;
+    let storyHoldPointerId = null;
+    let storyHoldStart = null;
+    let storyPausedByHold = false;
 
     window.openStory = function(index) {
       if (!events[index]) return;
@@ -1927,6 +1931,43 @@
     }
 
     const storySwipeArea = document.getElementById('storyViewer');
+    const storyHoldArea = document.getElementById('storySlides');
+    function endStoryHold(event) {
+      if (storyHoldPointerId === null || (event?.pointerId !== undefined && event.pointerId !== storyHoldPointerId)) return;
+      if (storyHoldTimer) clearTimeout(storyHoldTimer);
+      storyHoldTimer = null;
+      if (storyPausedByHold && progressPaused) window.toggleStoryPause();
+      storyPausedByHold = false;
+      storyHoldPointerId = null;
+      storyHoldStart = null;
+    }
+    storyHoldArea.addEventListener('pointerdown', event => {
+      if (!document.getElementById('storyViewer').classList.contains('open')) return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      storyHoldPointerId = event.pointerId;
+      storyHoldStart = { x: event.clientX, y: event.clientY };
+      storyHoldTimer = setTimeout(() => {
+        storyHoldTimer = null;
+        if (!document.getElementById('storyViewer').classList.contains('open') || progressPaused) return;
+        window.toggleStoryPause();
+        storyPausedByHold = true;
+      }, 300);
+    });
+    document.addEventListener('pointermove', event => {
+      if (storyHoldPointerId !== event.pointerId || !storyHoldStart || !storyHoldTimer) return;
+      const movedX = event.clientX - storyHoldStart.x;
+      const movedY = event.clientY - storyHoldStart.y;
+      if (Math.hypot(movedX, movedY) > 12) {
+        clearTimeout(storyHoldTimer);
+        storyHoldTimer = null;
+        storyHoldPointerId = null;
+        storyHoldStart = null;
+      }
+    });
+    document.addEventListener('pointerup', endStoryHold);
+    document.addEventListener('pointercancel', endStoryHold);
+    window.addEventListener('blur', () => endStoryHold());
+
     let storyTouchStartX = 0;
     storySwipeArea.addEventListener('touchstart', event => {
       if (event.target.closest('button')) return;
