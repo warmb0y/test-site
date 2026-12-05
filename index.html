@@ -925,6 +925,7 @@
       .hero-mobile::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 0%, transparent 45%, var(--bg) 100%); z-index: 1; pointer-events: none; }
       .hero-mobile-top { position: absolute; top: calc(18px + env(safe-area-inset-top, 0px)); left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 18px; z-index: 10; }
       .hero-mobile-top .glass.circle { width: 58px; height: 44px; border-radius: 22px; }
+      .hero-mobile-actions { display: flex; align-items: center; gap: 10px; }
 
       .identity-mobile { position: relative; margin-top: -112px; z-index: 5; text-align: center; padding: 0 20px; }
       .rest-name { font-size: 32px; font-weight: 500; letter-spacing: -0.02em; animation: fadeRise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.5s both; }
@@ -1059,8 +1060,9 @@
         <button class="glass pill primary" onclick="openLogin()">Войти</button>
       </div>
     </nav>
+  </div>
 
-    <!-- ================= БОКОВОЕ МЕНЮ ================= -->
+  <!-- ================= БОКОВОЕ МЕНЮ ================= -->
     <div class="side-menu-overlay" id="sideMenuOverlay" onclick="closeSideMenu()"></div>
     <div class="side-menu" id="sideMenu">
       <div class="side-menu-header">
@@ -1126,6 +1128,7 @@
       </div>
     </div>
 
+  <div class="desktop-only">
     <section class="hero-desktop" id="hero">
       <video autoplay muted loop playsinline src="public/video/hero.MP4"></video>
       <div class="hero-content">
@@ -1258,6 +1261,7 @@
             <line x1="3" y1="18" x2="21" y2="18"/>
           </svg>
         </button>
+        <div class="hero-mobile-actions">
         <button class="glass circle" onclick="openCart()" aria-label="Корзина">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="9" cy="21" r="1"/>
@@ -1271,6 +1275,7 @@
             <path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>
           </svg>
         </button>
+        </div>
       </div>
     </div>
 
@@ -1282,7 +1287,7 @@
         <span id="mobileStatusText">Проверка времени...</span>
       </div>
       <div style="margin-top: 16px; padding: 0 20px;">
-        <button class="glass pill primary" style="width: 100%; height: 54px; font-size: 16px;" onclick="openBooking()">
+        <button class="glass pill primary" style="width: auto; height: 54px; padding: 0 24px; font-size: 16px; white-space: nowrap;" onclick="openBooking()">
           Забронировать столик
         </button>
       </div>
