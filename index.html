@@ -1141,7 +1141,7 @@
           Готовим с душой, привозим горячим.
         </p>
         <div class="hero-actions">
-          <button class="glass pill primary" onclick="document.getElementById('menu').scrollIntoView({ behavior: 'smooth', block: 'start' })">
+          <button class="glass pill primary" onclick="scrollToMenu()">
             СМОТРЕТЬ МЕНЮ →
           </button>
           <button class="glass pill" onclick="openBooking()">
@@ -1611,20 +1611,29 @@
     ];
 
     const categories = [
-      { id: 'all', label: 'Всё' },
-      { id: 'hit', label: '🔥 Хиты' },
-      { id: 'roll', label: 'Япоское меню' },
+      { id: 'all', label: 'Все блюда' },
+      { id: 'hit', label: 'Хиты' },
+      { id: 'new', label: 'Новинки' },
+      { id: 'roll', label: 'Роллы' },
       { id: 'salad', label: 'Салаты' },
-      { id: 'cold', label: 'Что-то особенное' },
+      { id: 'cold', label: 'Холодные закуски' },
       { id: 'hot', label: 'Горячие закуски' },
       { id: 'soup', label: 'Супы' },
-      { id: 'main', label: 'Горячее блюдо' },
-      { id: 'pasta', label: 'Пасты' },
-      { id: 'dessert', label: 'Десерты' },
+      { id: 'pasta', label: 'Паста' },
+      { id: 'main', label: 'Горячие блюда' },
       { id: 'garnish', label: 'Гарниры' },
-      { id: 'sause', label: 'Соусы' },
-      { id: 'drink', label: 'Напитки' },
     ];
+
+    const desktopMenuFilters = document.querySelector('.menu-filter-row');
+    categories.filter(category => !['all', 'hit', 'new'].includes(category.id)).forEach(category => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'menu-filter';
+      button.dataset.filter = category.id;
+      button.textContent = category.label;
+      button.addEventListener('click', () => window.filterMenu(category.id));
+      desktopMenuFilters?.appendChild(button);
+    });
 
     // ============ СОБЫТИЯ (STORIES) ============
     const events = [
@@ -1690,7 +1699,7 @@
     const menuGrid = document.getElementById('menuGrid');
     if (menuGrid) {
       menuGrid.innerHTML = menu.map((dish, i) => `
-        <div class="dish-card" data-tag="${dish.tag || ''}" style="animation-delay:${0.05 + i * 0.05}s">
+        <div class="dish-card" data-tag="${dish.tag || ''}" data-cat="${dish.cat || ''}" style="animation-delay:${0.05 + i * 0.05}s">
           ${dish.tag ? `<span class="dish-tag ${dish.tag}">${tagLabel(dish.tag)}</span>` : ''}
           <div class="dish-img">${dish.image ? `<img src="${dish.image}" alt="${dish.name}" loading="lazy">` : (dish.emoji || '🍽')}</div>
           <div>
@@ -1712,13 +1721,17 @@
         button.setAttribute('aria-pressed', String(active));
       });
       const cards = Array.from(document.querySelectorAll('#menuGrid .dish-card'));
-      cards.forEach(card => { card.hidden = filter !== 'all' && card.dataset.tag !== filter; });
+      const isTagFilter = filter === 'hit' || filter === 'new';
+      cards.forEach(card => {
+        const matches = filter === 'all' || (isTagFilter ? card.dataset.tag === filter : card.dataset.cat === filter);
+        card.hidden = !matches;
+      });
       const emptyState = document.getElementById('menuEmptyState');
       const visibleCount = cards.filter(card => !card.hidden).length;
       emptyState.hidden = visibleCount > 0;
       if (!visibleCount) emptyState.textContent = filter === 'new' ? 'Пока нет блюд, отмеченных как новинки.' : 'Блюда не найдены.';
-      if (filter === 'all' || filter === 'hit' || filter === 'new') renderMobileMenu(filter);
-      document.querySelectorAll('.cat-chip').forEach(chip => chip.classList.remove('active'));
+      renderMobileMenu(filter);
+      document.querySelectorAll('.cat-chip').forEach(chip => chip.classList.toggle('active', chip.dataset.cat === filter));
     };
 
     // ============ RENDER STORIES ============
@@ -1961,9 +1974,9 @@
     }
 
     window.filterMobile = function(cat, btn) {
+      window.filterMenu(cat);
       document.querySelectorAll('.cat-chip').forEach(c => c.classList.remove('active'));
       btn.classList.add('active');
-      renderMobileMenu(cat);
     };
     renderMobileMenu();
 
@@ -2548,6 +2561,14 @@
     }
 
     const navLinks = document.querySelectorAll('#navLinks a');
+    window.scrollToMenu = function() {
+      const target = document.getElementById('menu');
+      if (!target) return;
+      const top = target.getBoundingClientRect().top + window.scrollY - 92;
+      animateScrollTo(Math.max(0, top));
+      history.replaceState(null, '', '#menu');
+    };
+
     navLinks.forEach(link => link.addEventListener('click', event => {
       const targetId = link.dataset.target;
       const target = document.getElementById(targetId === 'top' ? 'hero' : targetId);
