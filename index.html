@@ -1806,7 +1806,7 @@
       }).join('');
 
       const navs = viewer.querySelectorAll('.story-nav');
-      navs.forEach(n => n.style.display = ev.media.length > 1 ? 'flex' : 'none');
+      navs.forEach(n => n.style.display = (ev.media.length > 1 || events.length > 1) ? 'flex' : 'none');
 
       viewer.classList.add('open');
       document.body.style.overflow = 'hidden';
