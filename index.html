@@ -301,7 +301,7 @@
     section.block { padding: 50px 60px; max-width: 1400px; margin: 0 auto; }
     .section-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 44px; flex-wrap: wrap; gap: 20px; }
     .section-title { font-family: 'Cormorant Garamond'; font-size: clamp(34px, 4.5vw, 52px); font-weight: 500; letter-spacing: -0.025em; line-height: 1.05; }
-    .section-title .muted { background: linear-gradient(135deg, #f9e79f, #4ab97a); -webkit-text-fill-color: transparent; background-clip: text; color: var(--muted); font-weight: 400; font-style: italic; }
+    .section-title .muted { display: inline-block; padding-right: 0.12em; margin-right: -0.12em; background: linear-gradient(135deg, #f9e79f, #4ab97a); -webkit-text-fill-color: transparent; background-clip: text; color: var(--muted); font-weight: 400; font-style: italic; }
     .section-desc { font-family: 'Lora'; color: var(--muted); font-size: 13px; max-width: 420px; line-height: 1.5; }
 
     /* ---------- STORIES (АФИША) ---------- */
@@ -2476,8 +2476,9 @@
       const scheduleText = document.getElementById('scheduleText');
       if (scheduleText) {
         const day = moscowTime.day;
+        const isWeekendNight = day === 0 && moscowTime.hours < 2;
         let schedule = '12:00 - 00:00';
-        if (day === 5 || day === 6) schedule = '12:00 - 02:00';
+        if (day === 5 || day === 6 || isWeekendNight) schedule = '12:00 - 02:00';
         scheduleText.textContent = schedule;
       }
     }
@@ -2489,7 +2490,9 @@
       const overlay = document.getElementById('scheduleOverlay');
       const title = document.getElementById('scheduleTitle');
       const list = document.getElementById('scheduleList');
-      const currentDay = getMoscowDateParts().day;
+      const moscowNow = getMoscowDateParts();
+      const currentDay = moscowNow.day;
+      const restaurantDay = currentDay === 0 && moscowNow.hours < 2 ? 6 : currentDay;
       const days = [
         { name: 'Понедельник', idx: 1 },
         { name: 'Вторник', idx: 2 },
@@ -2512,7 +2515,7 @@
       } else {
         title.textContent = 'График работы ресторана';
         days.forEach(d => {
-          const isToday = d.idx === currentDay;
+          const isToday = d.idx === restaurantDay;
           let time = '12:00 – 00:00';
           if (d.idx === 5 || d.idx === 6) time = '12:00 – 02:00';
           html += `<div class="schedule-row ${isToday ? 'today' : ''}">
@@ -2531,6 +2534,19 @@
     };
 
     // ============ СКРОЛЛСПАЙ ============
+    function animateScrollTo(targetTop, duration = 850) {
+      const startTop = window.scrollY;
+      const distance = targetTop - startTop;
+      const startTime = performance.now();
+      function step(now) {
+        const progress = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        window.scrollTo(0, startTop + distance * eased);
+        if (progress < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
     const navLinks = document.querySelectorAll('#navLinks a');
     navLinks.forEach(link => link.addEventListener('click', event => {
       const targetId = link.dataset.target;
@@ -2538,7 +2554,7 @@
       if (!target) return;
       event.preventDefault();
       const top = target.getBoundingClientRect().top + window.scrollY - 92;
-      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      animateScrollTo(Math.max(0, top));
       history.replaceState(null, '', targetId === 'top' ? '#' : `#${targetId}`);
     }));
     const sectionIds = ['afisha', 'menu', 'delivery', 'how'];
