@@ -659,48 +659,104 @@
     .step p { font-size: 14px; color: var(--muted); line-height: 1.5; }
 
     .restaurant-map {
-      max-width: 1400px;
-      margin: 0 auto;
-      padding: 50px 60px;
-    }
-    .restaurant-map-head {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px 24px;
-      margin-bottom: 24px;
-    }
-    .restaurant-map-title {
-      font-family: 'Cormorant Garamond';
-      font-size: clamp(30px, 4vw, 44px);
-      font-weight: 500;
-    }
-    .restaurant-map-address {
-      color: var(--muted);
-      font-family: 'Lora';
-      font-size: 14px;
+      position: relative;
+      width: 100vw;
+      height: 620px;
+      margin-left: calc(50% - 50vw);
+      padding: 0;
+      overflow: hidden;
+      background: #e8e8e8;
     }
     .restaurant-map-frame {
+      position: absolute;
+      inset: 0;
       display: block;
       width: 100%;
-      height: 360px;
-      border: 1px solid rgba(62, 165, 106, 0.18);
-      border-radius: 22px;
-      background: #0d1f15;
+      height: 100%;
+      border: 0;
+      background: #e8e8e8;
+      filter: grayscale(1);
     }
+    .restaurant-map-card {
+      position: absolute;
+      z-index: 2;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%);
+      width: min(1180px, calc(100% - 48px));
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 1fr;
+      align-items: center;
+      gap: 28px;
+      padding: 28px 36px;
+      border-radius: 24px 24px 0 0;
+      background: rgba(255,255,255,.97);
+      color: #171717;
+      box-shadow: 0 -12px 40px rgba(0,0,0,.12);
+    }
+    .restaurant-map-card h2 {
+      margin-bottom: 5px;
+      font-family: 'Montserrat';
+      font-size: clamp(18px, 2vw, 25px);
+      line-height: 1.25;
+      font-weight: 500;
+    }
+    .restaurant-map-card p,
+    .restaurant-map-card a,
+    .restaurant-map-card span {
+      color: #555;
+      font-family: 'Montserrat';
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .restaurant-map-card a { color: #222; text-decoration: none; }
+    .restaurant-map-card a:hover { text-decoration: underline; }
+    .restaurant-map-card-label {
+      display: block;
+      margin-bottom: 5px;
+      color: #888 !important;
+      font-size: 10px !important;
+      font-weight: 600;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    .restaurant-map-card-group { display: flex; flex-direction: column; }
     .restaurant-map-link {
-      display: inline-block;
-      margin-top: 14px;
-      color: var(--green-light);
-      font-family: 'Lora';
-      font-size: 14px;
+      position: absolute;
+      z-index: 3;
+      top: 16px;
+      right: max(24px, calc((100vw - 1180px) / 2));
+      padding: 10px 16px;
+      border-radius: 20px;
+      background: rgba(255,255,255,.94);
+      color: #222;
+      font: 500 12px 'Montserrat', sans-serif;
       text-decoration: none;
     }
-    .restaurant-map-link:hover { text-decoration: underline; }
+    .restaurant-map-link:hover { background: #fff; }
     @media (max-width: 900px) {
-      .restaurant-map { padding: 36px 20px; }
-      .restaurant-map-frame { height: 300px; }
+      .restaurant-map { height: 520px; }
+      .restaurant-map-card {
+        position: relative;
+        top: 290px;
+        left: auto;
+        bottom: auto;
+        transform: none;
+        width: calc(100% - 32px);
+        margin: 0 auto;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px 20px;
+        padding: 20px;
+        border-radius: 20px;
+      }
+      .restaurant-map-card > :first-child { grid-column: 1 / -1; }
+      .restaurant-map-link { top: 16px; right: 16px; }
+    }
+    @media (max-width: 480px) {
+      .restaurant-map { height: 560px; }
+      .restaurant-map-card { top: 270px; grid-template-columns: 1fr; gap: 12px; padding: 18px; }
+      .restaurant-map-card > :first-child { grid-column: auto; }
+      .restaurant-map-card h2 { font-size: 18px; }
     }
 
     /* ---------- FOOTER ---------- */
@@ -1271,13 +1327,27 @@
       </div>
     </section>
 
-    <section class="restaurant-map" aria-labelledby="restaurantMapTitleDesktop">
-      <div class="restaurant-map-head">
-        <h2 class="restaurant-map-title" id="restaurantMapTitleDesktop">Как нас найти</h2>
-        <p class="restaurant-map-address">ул. Центральный б-р. д. 4, 6 этаж</p>
-      </div>
-      <iframe class="restaurant-map-frame" title="Карта: ресторан Эль Крыша" src="https://yandex.ru/map-widget/v1/?ll=38.977648%2C55.804607&z=16&pt=38.977648%2C55.804607%2Cpm2rdm" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+    <section class="restaurant-map" aria-label="Карта и контакты ресторана">
+      <iframe class="restaurant-map-frame" title="Карта ресторана Эль Крыша" src="https://yandex.ru/map-widget/v1/?ll=38.977648%2C55.804607&z=16&pt=38.977648%2C55.804607%2Cpm2rdm" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
       <a class="restaurant-map-link" href="https://yandex.ru/maps/org/el_krysha/6568639182/?ll=38.977648%2C55.804607&z=16" target="_blank" rel="noopener noreferrer">Открыть в Яндекс Картах →</a>
+      <div class="restaurant-map-card">
+        <div class="restaurant-map-card-group">
+          <span class="restaurant-map-card-label">Адрес ресторана</span>
+          <h2>ул. Центральный б-р. д. 4, 6 этаж</h2>
+          <p>Ресторан «Эль Крыша»</p>
+        </div>
+        <div class="restaurant-map-card-group">
+          <span class="restaurant-map-card-label">Часы работы</span>
+          <span>Вс–Чт: 12:00–00:00</span>
+          <span>Пт–Сб: 12:00–02:00</span>
+          <a href="mailto:el-krisha@gmail.com">elkrisha2021@gmail.com</a>
+        </div>
+        <div class="restaurant-map-card-group">
+          <span class="restaurant-map-card-label">Связаться с нами</span>
+          <a href="tel:+79854818434">+7 (985) 481-84-34</a>
+          <a href="https://yandex.ru/maps/org/el_krysha/6568639182/?ll=38.977648%2C55.804607&z=16" target="_blank" rel="noopener noreferrer">Построить маршрут →</a>
+        </div>
+      </div>
     </section>
 
     <footer id="contacts">
@@ -1367,13 +1437,27 @@
     <div class="cat-scroll" id="catScroll"></div>
     <div class="menu-list-mobile" id="mobileMenuList"></div>
 
-    <section class="restaurant-map" aria-labelledby="restaurantMapTitleMobile">
-      <div class="restaurant-map-head">
-        <h2 class="restaurant-map-title" id="restaurantMapTitleDesktop">Как нас найти</h2>
-        <p class="restaurant-map-address">ул. Центральный б-р. д. 4, 6 этаж</p>
-      </div>
-      <iframe class="restaurant-map-frame" title="Карта: ресторан Эль Крыша" src="https://yandex.ru/map-widget/v1/?ll=38.977648%2C55.804607&z=16&pt=38.977648%2C55.804607%2Cpm2rdm" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+    <section class="restaurant-map" aria-label="Карта и контакты ресторана">
+      <iframe class="restaurant-map-frame" title="Карта ресторана Эль Крыша" src="https://yandex.ru/map-widget/v1/?ll=38.977648%2C55.804607&z=16&pt=38.977648%2C55.804607%2Cpm2rdm" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
       <a class="restaurant-map-link" href="https://yandex.ru/maps/org/el_krysha/6568639182/?ll=38.977648%2C55.804607&z=16" target="_blank" rel="noopener noreferrer">Открыть в Яндекс Картах →</a>
+      <div class="restaurant-map-card">
+        <div class="restaurant-map-card-group">
+          <span class="restaurant-map-card-label">Адрес ресторана</span>
+          <h2>ул. Центральный б-р. д. 4, 6 этаж</h2>
+          <p>Ресторан «Эль Крыша»</p>
+        </div>
+        <div class="restaurant-map-card-group">
+          <span class="restaurant-map-card-label">Часы работы</span>
+          <span>Вс–Чт: 12:00–00:00</span>
+          <span>Пт–Сб: 12:00–02:00</span>
+          <a href="mailto:el-krisha@gmail.com">elkrisha2021@gmail.com</a>
+        </div>
+        <div class="restaurant-map-card-group">
+          <span class="restaurant-map-card-label">Связаться с нами</span>
+          <a href="tel:+79854818434">+7 (985) 481-84-34</a>
+          <a href="https://yandex.ru/maps/org/el_krysha/6568639182/?ll=38.977648%2C55.804607&z=16" target="_blank" rel="noopener noreferrer">Построить маршрут →</a>
+        </div>
+      </div>
     </section>
 
     <footer class="footer-mobile" id="contactsMobile">
