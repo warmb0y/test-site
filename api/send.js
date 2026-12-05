@@ -31,6 +31,10 @@ export default async function handler(req, res) {
               `🕐 *Время:* ${data.time}\n` +
               `👥 *Гостей:* ${data.guests}`;
   } else if (type === 'order') {
+    const subtotal = Number(data.subtotal);
+    if (!Number.isFinite(subtotal) || subtotal < 1490) {
+      return res.status(400).json({ ok: false, error: 'MINIMUM_ORDER_NOT_MET', minimum: 1490 });
+    }
     message = `🛒 *Новый заказ!*\n\n` +
               `${data.items}\n\n` +
               `💰 *Итого:* ${data.total} ₽`;
