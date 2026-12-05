@@ -1010,6 +1010,7 @@
     .menu-filter { padding:10px 18px; border:1px solid rgba(127,217,160,.2); border-radius:22px; background:rgba(255,255,255,.04); color:var(--text); cursor:pointer; font:inherit; transition:background .2s,color .2s; }
     .menu-filter.active, .menu-filter:hover { background:var(--green); color:#05170d; }
     .dish-card[hidden] { display:none !important; }
+    .menu-empty-state { color:var(--muted); font-size:15px; padding:24px 0; }
     .cart-minimum-note { color:var(--muted); font-size:13px; line-height:1.4; margin:0 0 12px; min-height:18px; }
     .cookie-banner { position:fixed; right:24px; bottom:24px; z-index:850; width:min(440px,calc(100vw - 32px)); padding:20px; border:1px solid rgba(127,217,160,.25); border-radius:20px; background:rgba(8,18,12,.96); color:var(--text); box-shadow:0 16px 50px rgba(0,0,0,.5); backdrop-filter:blur(16px); }
     .cookie-banner[hidden] { display:none; }
@@ -1191,6 +1192,7 @@
         <button class="menu-filter" data-filter="new" id="menu-new" onclick="filterMenu('new')">Новинки</button>
       </div>
       <div class="menu-grid" id="menuGrid"></div>
+      <p class="menu-empty-state" id="menuEmptyState" role="status" hidden></p>
     </section>
 
     <section class="block" id="delivery">
@@ -1711,9 +1713,12 @@
         button.classList.toggle('active', active);
         button.setAttribute('aria-pressed', String(active));
       });
-      document.querySelectorAll('#menuGrid .dish-card').forEach(card => {
-        card.hidden = filter !== 'all' && card.dataset.tag !== filter;
-      });
+      const cards = Array.from(document.querySelectorAll('#menuGrid .dish-card'));
+      cards.forEach(card => { card.hidden = filter !== 'all' && card.dataset.tag !== filter; });
+      const emptyState = document.getElementById('menuEmptyState');
+      const visibleCount = cards.filter(card => !card.hidden).length;
+      emptyState.hidden = visibleCount > 0;
+      if (!visibleCount) emptyState.textContent = filter === 'new' ? 'Пока нет блюд, отмеченных как новинки.' : 'Блюда не найдены.';
       if (filter === 'all' || filter === 'hit' || filter === 'new') renderMobileMenu(filter);
       document.querySelectorAll('.cat-chip').forEach(chip => chip.classList.remove('active'));
     };
@@ -1937,6 +1942,10 @@
       let items = menu;
       if (filter === 'hit' || filter === 'new') items = menu.filter(d => d.tag === filter);
       else if (filter !== 'all') items = menu.filter(d => d.cat === filter);
+      if (items.length === 0) {
+        list.innerHTML = '<div class="menu-empty-state">Пока нет блюд, отмеченных как новинки.</div>';
+        return;
+      }
 
       list.innerHTML = items.map((dish, i) => `
         <div class="dish-row" style="animation-delay:${i * 0.05}s">
