@@ -260,6 +260,7 @@
       animation: fadeRise 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
     }
     .hero-title .accent {
+      display: inline-block; padding-right: 0.12em; margin-right: -0.12em;
       background: linear-gradient(135deg, #f9e79f, #4ab97a);
       -webkit-background-clip: text; background-clip: text;
       -webkit-text-fill-color: transparent; font-style: italic;
@@ -1140,7 +1141,7 @@
           Готовим с душой, привозим горячим.
         </p>
         <div class="hero-actions">
-          <button class="glass pill primary" onclick="document.getElementById('menu').scrollIntoView()">
+          <button class="glass pill primary" onclick="document.getElementById('menu').scrollIntoView({ behavior: 'smooth', block: 'start' })">
             СМОТРЕТЬ МЕНЮ →
           </button>
           <button class="glass pill" onclick="openBooking()">
@@ -1203,7 +1204,7 @@
       </div>
       <div class="delivery-grid">
         <div class="delivery-card"><div class="delivery-num">01</div><div class="delivery-icon">⚡</div><h3>Быстрая доставка</h3><p>Привозим за 30–45 минут в пределах города. Курьеры следят за температурой блюд.</p></div>
-        <div class="delivery-card"><div class="delivery-num">02</div><div class="delivery-icon">🚚</div><h3>Минимальный заказ 1490 ₽</h3><p>Доставка стоит 149 ₽. При заказе от 1500 ₽ доставка по городу бесплатная.</p></div>
+        <div class="delivery-card"><div class="delivery-num">02</div><div class="delivery-icon">🚚</div><h3>Минимальный заказ 1490 ₽</h3><p>Доставка по городу бесплатная.</p></div>
         <div class="delivery-card" id="payment"><div class="delivery-num">03</div><div class="delivery-icon">💳</div><h3>Удобная оплата</h3><p>Картой онлайн, наличными курьеру. Чек приходит на почту.</p></div>
         <div class="delivery-card"><div class="delivery-num">04</div><div class="delivery-icon">🕐</div><h3>Работаем ежедневно</h3><p>С 12:00 до 00:00 без выходных. Последний заказ принимаем в 22:30.</p></div>
       </div>
@@ -1324,7 +1325,6 @@
     </div>
     <div class="cart-items" id="cartItems"></div>
     <div class="cart-footer">
-      <div class="cart-row"><span>Доставка</span><span id="deliveryCost">0 ₽</span></div>
       <div class="cart-row total"><span>Итого</span><span id="cartTotal">0 ₽</span></div>
       <div class="cart-minimum-note" id="cartMinimumNote" role="status" aria-live="polite"></div>
     <button class="checkout-btn" id="checkoutBtn" onclick="checkout()" disabled>Оформить заказ</button>
@@ -1680,9 +1680,7 @@
 
     // ============ CART STATE ============
     let cart = [];
-    const DELIVERY_FEE = 149;
     const MIN_ORDER = 1490;
-    const FREE_DELIVERY_FROM = 1500;
 
     function tagLabel(tag) {
       return { hit: 'Хит', new: 'Новинка', veg: 'Веган' }[tag] || '';
@@ -1995,8 +1993,7 @@
       if (mobileBadge) mobileBadge.textContent = count;
 
       const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
-      const delivery = subtotal === 0 ? 0 : (subtotal >= FREE_DELIVERY_FROM ? 0 : DELIVERY_FEE);
-      const total = subtotal + delivery;
+      const total = subtotal;
 
       const mobileTotal = document.getElementById('mobileCartTotal');
       if (mobileTotal) mobileTotal.textContent = total > 0 ? `${total} ₽` : '';
@@ -2023,8 +2020,6 @@
         }
       }
 
-      const deliveryEl = document.getElementById('deliveryCost');
-      if (deliveryEl) deliveryEl.textContent = delivery === 0 ? 'Бесплатно' : `${delivery} ₽`;
       const totalEl = document.getElementById('cartTotal');
       if (totalEl) totalEl.textContent = `${total} ₽`;
 
@@ -2250,7 +2245,7 @@
       btn.disabled = true;
 
       const itemsText = cart.map(item => `${item.name} x${item.qty} = ${item.price * item.qty} ₽`).join('\n');
-      const total = subtotal + (subtotal >= FREE_DELIVERY_FROM ? 0 : DELIVERY_FEE);
+      const total = subtotal;
 
       try {
         const res = await fetch(TG_ENDPOINT, {
@@ -2445,12 +2440,19 @@
     }
 
     // ============ СТАТУС РАБОТЫ ============
+    function getMoscowDateParts(date = new Date()) {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Moscow', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+      }).formatToParts(date);
+      const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+      const weekdays = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 0 };
+      return { day: weekdays[values.weekday], hours: Number(values.hour), minutes: Number(values.minute) };
+    }
+
     function updateRestaurantStatus() {
-      const now = new Date();
-      const mskOffset = 3 * 60;
-      const mskTime = new Date(now.getTime() + (mskOffset + now.getTimezoneOffset()) * 60000);
-      const hours = mskTime.getHours();
-      const minutes = mskTime.getMinutes();
+      const moscowTime = getMoscowDateParts();
+      const hours = moscowTime.hours;
+      const minutes = moscowTime.minutes;
       const timeValue = hours + minutes / 60;
       const isOpen = timeValue >= 12 && timeValue < 22.5;
 
@@ -2473,7 +2475,7 @@
 
       const scheduleText = document.getElementById('scheduleText');
       if (scheduleText) {
-        const day = mskTime.getDay();
+        const day = moscowTime.day;
         let schedule = '12:00 - 00:00';
         if (day === 5 || day === 6) schedule = '12:00 - 02:00';
         scheduleText.textContent = schedule;
@@ -2487,10 +2489,7 @@
       const overlay = document.getElementById('scheduleOverlay');
       const title = document.getElementById('scheduleTitle');
       const list = document.getElementById('scheduleList');
-      const now = new Date();
-      const mskOffset = 3 * 60;
-      const mskTime = new Date(now.getTime() + (mskOffset + now.getTimezoneOffset()) * 60000);
-      const currentDay = mskTime.getDay();
+      const currentDay = getMoscowDateParts().day;
       const days = [
         { name: 'Понедельник', idx: 1 },
         { name: 'Вторник', idx: 2 },
@@ -2533,6 +2532,15 @@
 
     // ============ СКРОЛЛСПАЙ ============
     const navLinks = document.querySelectorAll('#navLinks a');
+    navLinks.forEach(link => link.addEventListener('click', event => {
+      const targetId = link.dataset.target;
+      const target = document.getElementById(targetId === 'top' ? 'hero' : targetId);
+      if (!target) return;
+      event.preventDefault();
+      const top = target.getBoundingClientRect().top + window.scrollY - 92;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      history.replaceState(null, '', targetId === 'top' ? '#' : `#${targetId}`);
+    }));
     const sectionIds = ['afisha', 'menu', 'delivery', 'how'];
     function updateActiveLink() {
       if (!navLinks.length) return;
