@@ -2520,16 +2520,16 @@
     async function loadYandexMaps() {
       try {
         const response = await fetch('/api/map-config');
-        if (!response.ok) return false;
+        if (!response.ok) throw new Error('Не удалось получить настройки карты');
         const config = await response.json();
-        if (!config.yandexMapsKey) return false;
+        if (!config.yandexMapsKey) throw new Error('Ключ Яндекс Карт не настроен');
         await new Promise((resolve, reject) => {
           const script = document.createElement('script');
           script.src = 'https://api-maps.yandex.ru/v3/?lang=ru_RU&apikey=' + encodeURIComponent(config.yandexMapsKey);
-          script.onload = resolve; script.onerror = reject; document.head.appendChild(script);
+          script.onload = resolve; script.onerror = () => reject(new Error('Не удалось загрузить скрипт Яндекс Карт')); document.head.appendChild(script);
           setTimeout(() => reject(new Error('Map loading timed out')), 10000);
         });
-        if (!window.ymaps3) return false;
+        if (typeof ymaps3 === 'undefined') throw new Error('JavaScript API Яндекс Карт не предоставил объект ymaps3');
         await Promise.race([ymaps3.ready, new Promise((_, reject) => setTimeout(() => reject(new Error('Map initialization timed out')), 10000))]);
         return true;
       } catch (error) { console.warn('Yandex Maps failed to load:', error && error.message); return false; }
@@ -2549,7 +2549,7 @@
           L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(addressMap);
           addressMap.on('click', event => handleAddressMapClick(event.latlng.lat, event.latlng.lng));
         }
-      })().catch(() => { addressMap = null; });
+      })().catch(error => { console.warn('Yandex map creation failed:', error && error.message); addressMap = null; });
       if (mapInitPromise) await mapInitPromise;
       if (!addressOverlay.classList.contains('open')) return;
       if (!addressMap) { status.textContent = 'Не удалось загрузить карту. Введите адрес в поле выше.'; mapInitPromise = null; return; }
