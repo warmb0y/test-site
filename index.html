@@ -1789,7 +1789,8 @@
       <div class="profile-form">
         <label>Улица и номер дома <input type="text" id="addressEditInput" placeholder="Начните вводить адрес" maxlength="250" autocomplete="off"></label>
         <div class="address-suggestions" id="addressEditSuggestions" hidden></div>
-        <label>Квартира <input type="text" id="addressEditApartment" placeholder="Необязательно" maxlength="30"></label>
+        <div class="profile-row"><label>Квартира <input type="text" id="addressEditApartment" placeholder="Необязательно" maxlength="30"></label><label>Этаж <input type="text" id="addressEditFloor" placeholder="Необязательно" maxlength="30"></label></div>
+        <div class="profile-row"><label>Подъезд <input type="text" id="addressEditEntrance" placeholder="Необязательно" maxlength="30"></label><label>Домофон <input type="text" id="addressEditIntercom" placeholder="Необязательно" maxlength="30"></label></div>
         <div class="profile-message" id="addressEditMessage" role="status"></div>
         <button type="button" class="phone-submit" id="addressEditSave">Готово</button>
         <button type="button" class="profile-small-btn" id="addressEditDelete">Удалить адрес</button>
@@ -2443,20 +2444,26 @@
     const addressOverlay = document.getElementById('addressEditOverlay');
     const addressInput = document.getElementById('addressEditInput');
     const addressApartment = document.getElementById('addressEditApartment');
+    const addressFloor = document.getElementById('addressEditFloor');
+    const addressEntrance = document.getElementById('addressEditEntrance');
+    const addressIntercom = document.getElementById('addressEditIntercom');
     const addressSuggestions = document.getElementById('addressEditSuggestions');
     const addressMessage = document.getElementById('addressEditMessage');
     function renderProfileAddresses() {
       const container = document.getElementById('profileAddresses'); container.replaceChildren();
       profileAddressDraft.forEach((value, index) => {
         const card = document.createElement('button'); card.type = 'button'; card.className = 'profile-address-card';
-        card.textContent = value; card.setAttribute('aria-label', 'Редактировать адрес: ' + value);
+        const label = typeof value === 'string' ? value : value.address + (value.apartment ? ' · кв. ' + value.apartment : '');
+        card.textContent = label; card.setAttribute('aria-label', 'Редактировать адрес: ' + label);
         card.addEventListener('click', () => openAddressEditor(index)); container.appendChild(card);
       });
     }
     function openAddressEditor(index) {
-      editingAddressIndex = index; const parts = index === null ? [] : profileAddressDraft[index].split(' · кв. ');
-      addressOriginal = parts[0] || ''; addressSelected = false; addressInput.value = addressOriginal;
-      addressApartment.value = parts.slice(1).join(' · кв. '); addressMessage.textContent = '';
+      editingAddressIndex = index; const saved = index === null ? {} : profileAddressDraft[index];
+      const parts = typeof saved === 'string' ? saved.split(' · кв. ') : [];
+      addressOriginal = typeof saved === 'string' ? parts[0] : saved.address || ''; addressSelected = false; addressInput.value = addressOriginal;
+      addressApartment.value = typeof saved === 'string' ? parts.slice(1).join(' · кв. ') : saved.apartment || '';
+      addressFloor.value = saved.floor || ''; addressEntrance.value = saved.entrance || ''; addressIntercom.value = saved.intercom || ''; addressMessage.textContent = '';
       addressSuggestions.hidden = true; addressSuggestions.replaceChildren(); addressSequence++;
       document.getElementById('addressEditTitle').textContent = index === null ? 'Добавить адрес' : 'Редактировать адрес';
       document.getElementById('addressEditDelete').hidden = index === null;
@@ -2482,9 +2489,13 @@
           if (!response.ok) throw new Error();
           addressSuggestions.replaceChildren();
           if (!data.suggestions.length) { const msg = document.createElement('div'); msg.textContent = 'Адреса не найдены'; addressSuggestions.append(msg); }
-          data.suggestions.forEach(item => {
+          data.suggestions.forEach((item, index) => {
             const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = item;
-            btn.addEventListener('click', () => { addressInput.value = item; addressSelected = true; addressSuggestions.hidden = true; });
+            btn.addEventListener('click', () => {
+              addressInput.value = item; addressSuggestions.hidden = true;
+              if (data.houses && data.houses[index]) { addressSelected = true; }
+              else { addressSelected = false; addressInput.value = item + ', '; addressInput.focus(); addressMessage.textContent = 'Укажите номер дома и выберите его из подсказок.'; }
+            });
             addressSuggestions.append(btn);
           });
           addressSuggestions.hidden = false;
@@ -2496,7 +2507,7 @@
       if (!address || (!addressSelected && address !== addressOriginal)) {
         addressMessage.textContent = 'Выберите адрес из подсказок в Орехово-Зуеве.'; addressInput.focus(); return;
       }
-      const value = address + (apartment ? ' · кв. ' + apartment : '');
+      const value = { address, apartment, floor: addressFloor.value.trim(), entrance: addressEntrance.value.trim(), intercom: addressIntercom.value.trim() };
       if (editingAddressIndex === null) profileAddressDraft.push(value); else profileAddressDraft[editingAddressIndex] = value;
       renderProfileAddresses(); closeAddressEditor();
     });
@@ -2543,7 +2554,7 @@
       document.getElementById('profileBirth').value = data.birth || '';
       document.getElementById('profileGender').value = ['male','female'].includes(data.gender) ? data.gender : '';
       birthLabel(); genderLabel(); birthPopup.hidden=true; document.getElementById('genderPopup').hidden=true;
-      profileAddressDraft = Array.isArray(data.addresses) ? data.addresses.filter(value => typeof value === 'string') : [];
+      profileAddressDraft = Array.isArray(data.addresses) ? data.addresses.filter(value => typeof value === 'string' || (value && typeof value.address === 'string')) : [];
       renderProfileAddresses();
       document.getElementById('profileMessage').textContent = '';
       document.getElementById('profileOverlay').classList.add('open');
