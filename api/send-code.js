@@ -59,7 +59,7 @@ export default async function handler(req, res) {
     }
 
     // Возвращаем request_id на клиент для последующей проверки кода
-    return res.status(200).json({ request_id: data.result.request_id });
+    return res.status(200).json({ success: true, request_id: data.result.request_id });
     
   } catch (error) {
     console.error('Server error:', error);
