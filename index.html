@@ -1217,6 +1217,12 @@
       -webkit-box-shadow: 0 0 0 1000px #14271a inset;
       caret-color: #e4ede0;
     }
+
+    .fulfillment-switch { display:flex; background:#101a14; padding:4px; border-radius:24px; gap:4px; }
+    .fulfillment-switch button { flex:1; border:0; border-radius:20px; padding:10px; background:transparent; color:var(--text); font:600 13px 'Montserrat',sans-serif; cursor:pointer; }
+    .fulfillment-switch button.active { background:var(--green); color:#07150c; }
+    .fulfillment-info { color:var(--muted); font:13px 'Lora'; line-height:1.5; margin:8px 0; }
+    .ymap-pin { width:20px; height:20px; background:#3ea56a; border:3px solid white; border-radius:50%; transform:translate(-50%,-50%); box-shadow:0 2px 8px #0009; }
 </style>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -1584,6 +1590,8 @@
     </div>
     <div class="cart-items" id="cartItems"></div>
     <div class="cart-footer">
+      <div class="fulfillment-switch" aria-label="Способ получения"><button type="button" data-fulfillment="delivery" class="active" aria-pressed="true">Доставка</button><button type="button" data-fulfillment="pickup" aria-pressed="false">Самовывоз</button></div>
+      <p class="fulfillment-info" data-fulfillment-info>Доставка по Орехово-Зуеву</p>
       <div class="cart-row total"><span>Итого</span><span id="cartTotal">0 ₽</span></div>
       <div class="cart-minimum-note" id="cartMinimumNote" role="status" aria-live="polite"></div>
     <button class="checkout-btn" id="checkoutBtn" onclick="checkout()" disabled>Оформить заказ</button>
@@ -1802,7 +1810,7 @@
       <div class="profile-form">
         <label>Улица и номер дома <input type="text" id="addressEditInput" placeholder="Начните вводить адрес" maxlength="250" autocomplete="off"></label>
         <div class="address-suggestions" id="addressEditSuggestions" hidden></div>
-        <div class="address-map-caption">Нажмите на дом на карте, чтобы выбрать ближайший адрес.</div>
+        <div class="fulfillment-switch" aria-label="Способ получения"><button type="button" data-fulfillment="delivery" class="active" aria-pressed="true">Доставка</button><button type="button" data-fulfillment="pickup" aria-pressed="false">Самовывоз</button></div><div class="address-map-caption" id="addressMapCaption">Нажмите на дом на карте, чтобы выбрать ближайший адрес.</div>
         <div id="addressMap" class="address-map" aria-label="Карта выбора адреса в Орехово-Зуеве"></div>
         <div id="addressMapStatus" class="address-map-status" role="status"></div>
         <div class="profile-row"><label>Квартира <input type="text" id="addressEditApartment" placeholder="Необязательно" maxlength="30"></label><label>Этаж <input type="text" id="addressEditFloor" placeholder="Необязательно" maxlength="30"></label></div>
@@ -2465,16 +2473,31 @@
     const addressIntercom = document.getElementById('addressEditIntercom');
     const addressSuggestions = document.getElementById('addressEditSuggestions');
     const addressMessage = document.getElementById('addressEditMessage');
+    let fulfillmentMode = 'delivery';
+    function changeFulfillment(mode) {
+      fulfillmentMode = mode === 'pickup' ? 'pickup' : 'delivery';
+      document.querySelectorAll('[data-fulfillment]').forEach(button => { const selected = button.dataset.fulfillment === fulfillmentMode; button.classList.toggle('active', selected); button.setAttribute('aria-pressed', String(selected)); });
+      document.querySelectorAll('[data-fulfillment-info]').forEach(info => { info.textContent = fulfillmentMode === 'pickup' ? 'Самовывоз: Центральный бульвар, д. 4, 6 этаж' : 'Доставка по Орехово-Зуеву'; });
+      document.getElementById('addressMapCaption').textContent = fulfillmentMode === 'pickup' ? 'Самовывоз: Центральный бульвар, д. 4, 6 этаж.' : 'Нажмите на дом на карте, чтобы выбрать ближайший адрес.';
+      if (addressMap && fulfillmentMode === 'pickup') setAddressMarker(55.804607, 38.977648);
+      if (addressMap && fulfillmentMode === 'delivery') { removeAddressMarker(); if (addressMapType === 'yandex3') addressMap.update({location:{center:[38.973,55.806],zoom:13}}); else if (addressMapType === 'yandex') addressMap.setCenter([55.806,38.973],13); else addressMap.setView([55.806,38.973],13); }
+    }
+    document.querySelectorAll('[data-fulfillment]').forEach(button => button.addEventListener('click', () => changeFulfillment(button.dataset.fulfillment)));
     let addressMap = null, addressMarker = null, mapRequest = 0, addressMapType = null, mapInitPromise = null;
     function removeAddressMarker() {
       if (!addressMap || !addressMarker) return;
-      if (addressMapType === 'yandex') addressMap.geoObjects.remove(addressMarker);
+      if (addressMapType === 'yandex3') addressMap.removeChild(addressMarker);
+      else if (addressMapType === 'yandex') addressMap.geoObjects.remove(addressMarker);
       else addressMap.removeLayer(addressMarker);
       addressMarker = null;
     }
     function setAddressMarker(lat, lon) {
       if (!addressMap || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
-      if (addressMapType === 'yandex') {
+      if (addressMapType === 'yandex3') {
+        if (addressMarker) addressMarker.update({coordinates:[lon,lat]});
+        else { const pin=document.createElement('div'); pin.className='ymap-pin'; addressMarker=new ymaps3.YMapMarker({coordinates:[lon,lat]},pin); addressMap.addChild(addressMarker); }
+        addressMap.update({location:{center:[lon,lat],zoom:17}});
+      } else if (addressMapType === 'yandex') {
         if (addressMarker) addressMarker.geometry.setCoordinates([lat, lon]);
         else { addressMarker = new ymaps.Placemark([lat, lon], {}, { preset: 'islands#greenDotIcon' }); addressMap.geoObjects.add(addressMarker); }
         addressMap.setCenter([lat, lon], 17);
@@ -2485,6 +2508,7 @@
       }
     }
     async function handleAddressMapClick(lat, lon) {
+      if (fulfillmentMode === 'pickup') return;
       const status = document.getElementById('addressMapStatus');
       const request = ++mapRequest; addressSequence++; clearTimeout(addressTimer); addressSuggestions.hidden = true;
       status.textContent = 'Ищем ближайший дом…';
@@ -2505,12 +2529,12 @@
         if (!config.yandexMapsKey) return false;
         await new Promise((resolve, reject) => {
           const script = document.createElement('script');
-          script.src = 'https://api-maps.yandex.ru/2.1/?lang=ru_RU&apikey=' + encodeURIComponent(config.yandexMapsKey);
+          script.src = 'https://api-maps.yandex.ru/v3/?lang=ru_RU&apikey=' + encodeURIComponent(config.yandexMapsKey);
           script.onload = resolve; script.onerror = reject; document.head.appendChild(script);
           setTimeout(() => reject(new Error('Map loading timed out')), 10000);
         });
-        if (!window.ymaps) return false;
-        await new Promise((resolve, reject) => { ymaps.ready(resolve, reject); setTimeout(() => reject(new Error('Map initialization timed out')), 10000); });
+        if (!window.ymaps3) return false;
+        await Promise.race([ymaps3.ready, new Promise((_, reject) => setTimeout(() => reject(new Error('Map initialization timed out')), 10000))]);
         return true;
       } catch (_) { return false; }
     }
@@ -2518,10 +2542,11 @@
       const status = document.getElementById('addressMapStatus');
       if (!addressMap && !mapInitPromise) mapInitPromise = (async () => {
         if (await loadYandexMaps()) {
-          addressMapType = 'yandex';
-          addressMap = new ymaps.Map('addressMap', { center:[55.806, 38.973], zoom:13, controls:['zoomControl'] });
-          addressMap.behaviors.disable('scrollZoom');
-          addressMap.events.add('click', event => { const coords = event.get('coords'); handleAddressMapClick(coords[0], coords[1]); });
+          addressMapType = 'yandex3';
+          addressMap = new ymaps3.YMap(document.getElementById('addressMap'), { location:{center:[38.973,55.806],zoom:13}, theme:'dark' });
+          addressMap.addChild(new ymaps3.YMapDefaultSchemeLayer());
+          addressMap.addChild(new ymaps3.YMapDefaultFeaturesLayer());
+          addressMap.addChild(new ymaps3.YMapListener({layer:'any', onClick: (object, event) => { if (event.coordinates) handleAddressMapClick(event.coordinates[1],event.coordinates[0]); }}));
         } else if (window.L) {
           addressMapType = 'leaflet';
           addressMap = L.map('addressMap', { scrollWheelZoom:false }).setView([55.806, 38.973], 13);
@@ -2532,7 +2557,8 @@
       if (mapInitPromise) await mapInitPromise;
       if (!addressOverlay.classList.contains('open')) return;
       if (!addressMap) { status.textContent = 'Не удалось загрузить карту. Введите адрес в поле выше.'; mapInitPromise = null; return; }
-      setTimeout(() => { if (addressMapType === 'yandex') addressMap.container.fitToViewport(); else addressMap.invalidateSize(); }, 50);
+      if (fulfillmentMode === 'pickup') setAddressMarker(55.804607,38.977648);
+      setTimeout(() => { if (addressMapType === 'yandex') addressMap.container.fitToViewport(); else if (addressMapType === 'leaflet') addressMap.invalidateSize(); }, 50);
     }
     function renderProfileAddresses() {
       const container = document.getElementById('profileAddresses'); container.replaceChildren();
@@ -2908,6 +2934,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             type: 'order',
+            fulfillment: fulfillmentMode,
             items: itemsText,
             subtotal: subtotal,
             total: total
@@ -2915,7 +2942,7 @@
         });
 
         if (res.ok) {
-          showToast('✓ Заказ оформлен! Курьер уже в пути 🚚', '🎉');
+          showToast(fulfillmentMode === 'pickup' ? '✓ Заказ на самовывоз отправлен' : '✓ Заказ на доставку отправлен', '🎉');
           cart = [];
           updateCart();
           closeCart();
