@@ -1154,14 +1154,25 @@
     }
     #customTimeDropdown::-webkit-scrollbar { width: 5px; }
     #customTimeDropdown::-webkit-scrollbar-thumb { background: rgba(127, 217, 160, 0.35); border-radius: 5px; }
+    /* ---------- ПРОВЕРКА КОДА ---------- */
     .phone-code-panel { display: none; }
     .phone-code-panel.open { display: block; }
-    .phone-code-input { width: 100%; height: 54px; margin: 8px 0 16px; border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; background: rgba(255,255,255,0.04); color: var(--text); font: 600 24px 'Montserrat', sans-serif; letter-spacing: 0.35em; text-align: center; outline: none; }
+    .phone-code-input {
+      width: 100%; height: 58px; margin: 4px 0 8px; padding: 0 16px;
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 16px;
+      background: rgba(255,255,255,0.04); color: var(--text);
+      font: 600 24px 'Montserrat', sans-serif; letter-spacing: 0.35em;
+      text-align: center; outline: none;
+    }
     .phone-code-input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(62,165,106,0.12); }
+    .phone-modal .phone-code-feedback { min-height: 20px; margin: 0 0 12px; color: #ff9999; }
     .phone-code-actions { display: grid; gap: 10px; }
-    .phone-code-back { width: 100%; border: 0; background: transparent; color: var(--muted); font: inherit; padding: 8px; cursor: pointer; }
+    .phone-code-back {
+      width: 100%; border: 0; background: transparent; color: var(--muted);
+      font: inherit; padding: 8px; cursor: pointer;
+    }
     .phone-code-back:hover { color: var(--green-light); }
-</style>
+  </style>
 </head>
 <body>
 
@@ -1674,7 +1685,23 @@
       </button>
       <h2>Войти в профиль</h2>
       <p>Бонусы, История заказов и быстрое оформление</p>
-      <button class="login-btn" onclick="openPhone()">Войти       <div id="phoneEntryStep">
+      <button class="login-btn" onclick="openPhone()">Войти по номеру телефона</button>
+      <div class="login-legal">
+        Продолжая, вы соглашаетесь с <a href="#" onclick="event.preventDefault(); openLegal()">юридическими документами</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ТЕЛЕФОН ================= -->
+  <div class="phone-overlay" id="phoneOverlay" onclick="if(event.target === this) closePhone()">
+    <div class="phone-modal">
+      <button class="phone-close" onclick="closePhone()" aria-label="Закрыть">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+      <div id="phoneEntryStep">
         <h2>Введите номер</h2>
         <p>Введите номер телефона для входа</p>
         <div class="phone-input-wrapper">
@@ -1690,24 +1717,11 @@
         <h2>Введите код</h2>
         <p id="phoneCodeDescription">Код отправлен в Telegram. Введите 6 цифр из сообщения.</p>
         <input type="text" id="phoneCodeInput" class="phone-code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" aria-label="Код подтверждения" placeholder="••••••">
+        <p class="phone-code-feedback" id="phoneCodeFeedback" role="status"></p>
         <div class="phone-code-actions">
           <button class="phone-submit" id="phoneCodeSubmit" onclick="submitVerificationCode()" disabled>Проверить код</button>
           <button class="phone-code-back" type="button" onclick="backToPhoneStep()">Изменить номер телефона</button>
         </div>
-      </div>ecap="round">
-          <line x1="18" y1="6" x2="6" y2="18"/>
-          <line x1="6" y1="6" x2="18" y2="18"/>
-        </svg>
-      </button>
-      <h2>Введите номер</h2>
-      <p>Введите номер телефона для входа</p>
-      <div class="phone-input-wrapper">
-        <span class="phone-prefix">+7</span>
-        <input type="tel" id="phoneInput" class="phone-input" placeholder="(999) 123-45-67" maxlength="15" inputmode="numeric" autocomplete="tel">
-      </div>
-      <button class="phone-submit" id="phoneSubmit" onclick="submitPhone()" disabled>Получить код</button>
-      <div class="phone-legal">
-        Продолжая, вы соглашаетесь с <a href="#" onclick="event.preventDefault(); openLegal()">юридическими документами</a>
       </div>
     </div>
   </div>
@@ -2361,9 +2375,19 @@
     };
     window.openPhone = function() {
       closeLogin();
-      document.getElementById('phoneOverlay').classList.add('open');
+      const overlay = document.getElementById('phoneOverlay');
+      const entryStep = document.getElementById('phoneEntryStep');
+      const codeStep = document.getElementById('phoneCodeStep');
       const input = document.getElementById('phoneInput');
+      const codeInput = document.getElementById('phoneCodeInput');
+      if (overlay) overlay.classList.add('open');
+      document.body.style.overflow = 'hidden';
+      if (entryStep) entryStep.hidden = false;
+      if (codeStep) codeStep.classList.remove('open');
       if (input) input.value = '';
+      if (codeInput) codeInput.value = '';
+      window.pendingPhone = null;
+      window.pendingVerificationRequestId = null;
       validatePhone();
     };
     window.closePhone = function() {
@@ -2378,7 +2402,7 @@
       if (val.length !== 10) return;
       const phoneNumber = '+7' + val;
       const btn = document.getElementById('phoneSubmit');
-      if (btn) btn.disabled = true;
+      if (btn) { btn.disabled = true; btn.textContent = 'Отправляем...'; }
 
       try {
         const response = await fetch('/api/send-code', {
@@ -2393,16 +2417,19 @@
           window.pendingVerificationRequestId = data.request_id;
           document.getElementById('phoneEntryStep').hidden = true;
           document.getElementById('phoneCodeStep').classList.add('open');
+          document.getElementById('phoneCodeDescription').textContent =
+            'Код отправлен на номер ' + phoneNumber + '. Введите 6 цифр из сообщения.';
+          document.getElementById('phoneCodeFeedback').textContent = '';
           document.getElementById('phoneCodeInput').focus();
-          showToast('✓ Код отправлен в Telegram', '📱');
+          showToast('Код отправлен в Telegram', '📱');
         } else {
-          showToast('Ошибка: ' + (data.error || 'Не удалось отправить код'), '⚠️');
+          showToast('Не удалось отправить код: ' + (data.error || 'попробуйте позже'), '⚠️');
         }
       } catch (err) {
         console.error(err);
         showToast('Ошибка сети. Попробуйте позже.', '⚠️');
       } finally {
-        if (btn) btn.disabled = false;
+        if (btn) { btn.disabled = false; btn.textContent = 'Получить код'; }
       }
     };
 
@@ -2412,7 +2439,9 @@
       if (code.length !== 6 || !window.pendingVerificationRequestId) return;
 
       const btn = document.getElementById('phoneCodeSubmit');
-      if (btn) { btn.disabled = true; btn.textContent = 'Проверка...'; }
+      const feedback = document.getElementById('phoneCodeFeedback');
+      if (btn) { btn.disabled = true; btn.textContent = 'Проверяем...'; }
+      if (feedback) feedback.textContent = '';
 
       try {
         const response = await fetch('/api/verify-code', {
@@ -2423,19 +2452,22 @@
         const data = await response.json();
 
         if (response.ok && data.success) {
-          showToast('✓ Номер телефона подтверждён', '✅');
+          showToast('Номер телефона подтверждён', '✅');
           window.pendingPhone = null;
           window.pendingVerificationRequestId = null;
           closePhone();
         } else {
-          showToast(data.error === 'CODE_INVALID' ? 'Неверный код. Проверьте и попробуйте ещё раз.' : (data.error || 'Не удалось проверить код'), '⚠️');
+          const message = data.error === 'CODE_INVALID'
+            ? 'Код неверный или устарел. Проверьте его и попробуйте ещё раз.'
+            : 'Не удалось проверить код. Попробуйте ещё раз.';
+          if (feedback) feedback.textContent = message;
           if (input) { input.focus(); input.select(); }
         }
       } catch (err) {
         console.error(err);
-        showToast('Ошибка сети при проверке кода.', '⚠️');
+        if (feedback) feedback.textContent = 'Ошибка соединения. Попробуйте ещё раз.';
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'Проверить код'; }
+        if (btn) { btn.disabled = !input || input.value.length !== 6; btn.textContent = 'Проверить код'; }
       }
     };
 
@@ -2444,12 +2476,15 @@
       document.getElementById('phoneEntryStep').hidden = false;
       const codeInput = document.getElementById('phoneCodeInput');
       if (codeInput) codeInput.value = '';
+      const feedback = document.getElementById('phoneCodeFeedback');
+      if (feedback) feedback.textContent = '';
       window.pendingVerificationRequestId = null;
     };
 
     document.getElementById('phoneCodeInput').addEventListener('input', (event) => {
       event.target.value = event.target.value.replace(/\D/g, '').slice(0, 6);
       document.getElementById('phoneCodeSubmit').disabled = event.target.value.length !== 6;
+      document.getElementById('phoneCodeFeedback').textContent = '';
     });
     function validatePhone() {
       const input = document.getElementById('phoneInput');
