@@ -1210,6 +1210,13 @@
     .address-map-caption { color:var(--muted); font:12px 'Lora'; line-height:1.5; }
     .address-map-status { font:13px 'Lora'; color:var(--green-light); min-height:1.3em; }
     .address-edit-overlay .profile-modal { max-height: min(94vh, 960px); }
+    .phone-input:-webkit-autofill,
+    .phone-input:-webkit-autofill:hover,
+    .phone-input:-webkit-autofill:focus {
+      -webkit-text-fill-color: #e4ede0;
+      -webkit-box-shadow: 0 0 0 1000px #14271a inset;
+      caret-color: #e4ede0;
+    }
 </style>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -1746,7 +1753,7 @@
         <p>Введите номер телефона для входа</p>
         <div class="phone-input-wrapper">
           <span class="phone-prefix">+7</span>
-          <input type="tel" id="phoneInput" class="phone-input" placeholder="(999) 123-45-67" maxlength="15" inputmode="numeric" autocomplete="tel">
+          <input type="tel" id="phoneInput" class="phone-input" placeholder="(999) 123-45-67" maxlength="18" inputmode="numeric" autocomplete="off">
         </div>
         <button class="phone-submit" id="phoneSubmit" onclick="submitPhone()" disabled>Получить код</button>
         <div class="phone-legal">
@@ -2458,33 +2465,74 @@
     const addressIntercom = document.getElementById('addressEditIntercom');
     const addressSuggestions = document.getElementById('addressEditSuggestions');
     const addressMessage = document.getElementById('addressEditMessage');
-    let addressMap = null, addressMarker = null, mapRequest = 0;
+    let addressMap = null, addressMarker = null, mapRequest = 0, addressMapType = null, mapInitPromise = null;
+    function removeAddressMarker() {
+      if (!addressMap || !addressMarker) return;
+      if (addressMapType === 'yandex') addressMap.geoObjects.remove(addressMarker);
+      else addressMap.removeLayer(addressMarker);
+      addressMarker = null;
+    }
     function setAddressMarker(lat, lon) {
       if (!addressMap || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
-      if (addressMarker) addressMarker.setLatLng([lat, lon]);
-      else addressMarker = L.circleMarker([lat, lon], { radius:8, color:'#fff', weight:2, fillColor:'#3ea56a', fillOpacity:1 }).addTo(addressMap);
-      addressMap.setView([lat, lon], 17);
-    }
-    function initAddressMap() {
-      const status = document.getElementById('addressMapStatus');
-      if (!window.L) { status.textContent = 'Не удалось загрузить карту. Введите адрес в поле выше.'; return; }
-      if (!addressMap) {
-        addressMap = L.map('addressMap', { scrollWheelZoom:false }).setView([55.806, 38.973], 13);
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(addressMap);
-        addressMap.on('click', async event => {
-          const request = ++mapRequest; addressSequence++; clearTimeout(addressTimer); addressSuggestions.hidden = true;
-          status.textContent = 'Ищем ближайший дом…';
-          try {
-            const response = await fetch('/api/address-geolocate?lat=' + encodeURIComponent(event.latlng.lat) + '&lon=' + encodeURIComponent(event.latlng.lng));
-            const data = await response.json(); if (request !== mapRequest) return;
-            if (!response.ok || !data.address) { status.textContent = 'Дом не найден. Нажмите ближе к дому в Орехово-Зуеве или введите адрес.'; return; }
-            addressInput.value = data.address; addressSelected = true; addressSuggestions.hidden = true; addressMessage.textContent = '';
-            setAddressMarker(data.lat, data.lon);
-            status.textContent = 'Ближайший адрес: ' + data.address + '. Проверьте, что это нужный дом.';
-          } catch (_) { if (request === mapRequest) status.textContent = 'Не удалось найти адрес. Попробуйте ещё раз или введите его вручную.'; }
-        });
+      if (addressMapType === 'yandex') {
+        if (addressMarker) addressMarker.geometry.setCoordinates([lat, lon]);
+        else { addressMarker = new ymaps.Placemark([lat, lon], {}, { preset: 'islands#greenDotIcon' }); addressMap.geoObjects.add(addressMarker); }
+        addressMap.setCenter([lat, lon], 17);
+      } else {
+        if (addressMarker) addressMarker.setLatLng([lat, lon]);
+        else addressMarker = L.circleMarker([lat, lon], { radius:8, color:'#fff', weight:2, fillColor:'#3ea56a', fillOpacity:1 }).addTo(addressMap);
+        addressMap.setView([lat, lon], 17);
       }
-      setTimeout(() => addressMap.invalidateSize(), 50);
+    }
+    async function handleAddressMapClick(lat, lon) {
+      const status = document.getElementById('addressMapStatus');
+      const request = ++mapRequest; addressSequence++; clearTimeout(addressTimer); addressSuggestions.hidden = true;
+      status.textContent = 'Ищем ближайший дом…';
+      try {
+        const response = await fetch('/api/address-geolocate?lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lon));
+        const data = await response.json(); if (request !== mapRequest) return;
+        if (!response.ok || !data.address) { status.textContent = 'Дом не найден. Нажмите ближе к дому в Орехово-Зуеве или введите адрес.'; return; }
+        addressInput.value = data.address; addressSelected = true; addressSuggestions.hidden = true; addressMessage.textContent = '';
+        setAddressMarker(data.lat, data.lon);
+        status.textContent = 'Ближайший адрес: ' + data.address + '. Проверьте, что это нужный дом.';
+      } catch (_) { if (request === mapRequest) status.textContent = 'Не удалось найти адрес. Попробуйте ещё раз или введите его вручную.'; }
+    }
+    async function loadYandexMaps() {
+      try {
+        const response = await fetch('/api/map-config');
+        if (!response.ok) return false;
+        const config = await response.json();
+        if (!config.yandexMapsKey) return false;
+        await new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://api-maps.yandex.ru/2.1/?lang=ru_RU&apikey=' + encodeURIComponent(config.yandexMapsKey);
+          script.onload = resolve; script.onerror = reject; document.head.appendChild(script);
+          setTimeout(() => reject(new Error('Map loading timed out')), 10000);
+        });
+        if (!window.ymaps) return false;
+        await new Promise((resolve, reject) => { ymaps.ready(resolve, reject); setTimeout(() => reject(new Error('Map initialization timed out')), 10000); });
+        return true;
+      } catch (_) { return false; }
+    }
+    async function initAddressMap() {
+      const status = document.getElementById('addressMapStatus');
+      if (!addressMap && !mapInitPromise) mapInitPromise = (async () => {
+        if (await loadYandexMaps()) {
+          addressMapType = 'yandex';
+          addressMap = new ymaps.Map('addressMap', { center:[55.806, 38.973], zoom:13, controls:['zoomControl'] });
+          addressMap.behaviors.disable('scrollZoom');
+          addressMap.events.add('click', event => { const coords = event.get('coords'); handleAddressMapClick(coords[0], coords[1]); });
+        } else if (window.L) {
+          addressMapType = 'leaflet';
+          addressMap = L.map('addressMap', { scrollWheelZoom:false }).setView([55.806, 38.973], 13);
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(addressMap);
+          addressMap.on('click', event => handleAddressMapClick(event.latlng.lat, event.latlng.lng));
+        }
+      })().catch(() => { addressMap = null; });
+      if (mapInitPromise) await mapInitPromise;
+      if (!addressOverlay.classList.contains('open')) return;
+      if (!addressMap) { status.textContent = 'Не удалось загрузить карту. Введите адрес в поле выше.'; mapInitPromise = null; return; }
+      setTimeout(() => { if (addressMapType === 'yandex') addressMap.container.fitToViewport(); else addressMap.invalidateSize(); }, 50);
     }
     function renderProfileAddresses() {
       const container = document.getElementById('profileAddresses'); container.replaceChildren();
@@ -2506,7 +2554,7 @@
       document.getElementById('addressEditDelete').hidden = index === null;
       addressOverlay.classList.add('open');
       mapRequest++; document.getElementById('addressMapStatus').textContent = '';
-      if (addressMap && addressMarker) { addressMap.removeLayer(addressMarker); addressMarker = null; }
+      removeAddressMarker();
       initAddressMap(); addressInput.focus();
     }
     function closeAddressEditor() {
@@ -2761,6 +2809,7 @@
       if (phoneInput) {
         phoneInput.addEventListener('input', (e) => {
           let val = e.target.value.replace(/\D/g, '');
+          if (val.length === 11 && (val[0] === '7' || val[0] === '8')) val = val.slice(1);
           if (val.length > 10) val = val.slice(0, 10);
           let formatted = '';
           if (val.length > 0) formatted = '(' + val.slice(0, 3);
