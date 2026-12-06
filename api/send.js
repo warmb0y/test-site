@@ -35,7 +35,9 @@ export default async function handler(req, res) {
     if (!Number.isFinite(subtotal) || subtotal < 1490) {
       return res.status(400).json({ ok: false, error: 'MINIMUM_ORDER_NOT_MET', minimum: 1490 });
     }
+    const fulfillment = data.fulfillment === 'pickup' ? 'Самовывоз' : 'Доставка';
     message = `🛒 *Новый заказ!*\n\n` +
+              `📦 *Способ получения:* ${fulfillment}\n` +
               `${data.items}\n\n` +
               `💰 *Итого:* ${data.total} ₽`;
   } else {
