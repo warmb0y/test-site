@@ -24,7 +24,7 @@ export default async function handler(req, res) {
       return d.region === 'Московская' && d.city === 'Орехово-Зуево' && !d.settlement && !!d.street;
     });
     const unique = [...new Map(suggestions.map(item => [item.value, item])).values()].slice(0, 8);
-    return res.status(200).json({ suggestions: unique.map(item => item.value), houses: unique.map(item => !!item.data.house) });
+    return res.status(200).json({ suggestions: unique.map(item => item.value), houses: unique.map(item => !!item.data.house), coordinates: unique.map(item => item.data.geo_lat && item.data.geo_lon ? [Number(item.data.geo_lat), Number(item.data.geo_lon)] : null) });
   } catch (error) {
     console.error('Address suggestions failed', error);
     return res.status(502).json({ error: 'ADDRESS_SERVICE_ERROR' });
