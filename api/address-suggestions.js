@@ -21,9 +21,10 @@ export default async function handler(req, res) {
     const data = await response.json();
     const suggestions = (data.suggestions || []).filter(item => {
       const d = item.data || {};
-      return d.region === 'Московская' && d.city === 'Орехово-Зуево' && !d.settlement && !!d.street && !!d.house;
-    }).map(item => item.value);
-    return res.status(200).json({ suggestions: [...new Set(suggestions)].slice(0, 8) });
+      return d.region === 'Московская' && d.city === 'Орехово-Зуево' && !d.settlement && !!d.street;
+    });
+    const unique = [...new Map(suggestions.map(item => [item.value, item])).values()].slice(0, 8);
+    return res.status(200).json({ suggestions: unique.map(item => item.value), houses: unique.map(item => !!item.data.house) });
   } catch (error) {
     console.error('Address suggestions failed', error);
     return res.status(502).json({ error: 'ADDRESS_SERVICE_ERROR' });
