@@ -1192,6 +1192,13 @@
     .profile-form select option { background:#172a1e; }
     .profile-form input[type=date] { color-scheme:dark; }
     .profile-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .birth-input-wrap { position:relative; }
+    .profile-form .birth-input-wrap input { padding-right:48px; }
+    .birth-calendar-button { position:absolute; right:3px; top:3px; bottom:3px; width:40px; display:grid; place-items:center; border:0; border-radius:10px; background:transparent; color:var(--green-light); cursor:pointer; }
+    .birth-calendar-button:hover { background:rgba(62,165,106,.15); }
+    .birth-calendar-button:focus-visible { outline:2px solid var(--green-light); outline-offset:-3px; }
+    .birth-calendar-button svg { width:19px; height:19px; }
+    .birth-hint { display:block; margin-top:5px; color:var(--muted); font:11px 'Lora',serif; }
     .profile-avatar { width:76px; height:76px; object-fit:cover; border-radius:50%; background:#1b3827; display:none; }
     .profile-avatar.visible { display:block; }
     .profile-address { display:flex; align-items:center; gap:8px; }
@@ -1980,7 +1987,7 @@
           <label>Фамилия <input id="profileLast" type="text" maxlength="80" autocomplete="family-name"></label>
         </div>
         <div class="profile-row">
-          <div class="profile-picker"><label>Дата рождения <button class="profile-control" id="birthToggle" type="button">Выберите дату</button></label><div class="profile-popup" id="birthPopup" hidden><div class="birth-header"><select id="birthMonth" aria-label="Месяц"></select><select id="birthYear" aria-label="Год"></select></div><div class="cal-grid" id="birthGrid"></div><button class="profile-small-btn" id="birthClear" type="button">Очистить дату</button></div><input id="profileBirth" type="hidden"></div>
+          <div class="profile-picker"><label for="birthText">Дата рождения</label><div class="birth-input-wrap"><input id="birthText" type="text" inputmode="numeric" autocomplete="bday" placeholder="ДД.ММ.ГГГГ" maxlength="10" aria-describedby="birthHint"><button class="birth-calendar-button" id="birthToggle" type="button" aria-label="Открыть календарь" aria-expanded="false" aria-controls="birthPopup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg></button></div><span class="birth-hint" id="birthHint">ДД.ММ.ГГГГ</span><div class="profile-popup" id="birthPopup" hidden><div class="birth-header"><select id="birthMonth" aria-label="Месяц"></select><select id="birthYear" aria-label="Год"></select></div><div class="cal-grid" id="birthGrid"></div><button class="profile-small-btn" id="birthClear" type="button">Очистить дату</button></div><input id="profileBirth" type="hidden"></div>
           <div class="profile-picker"><label>Пол <button class="profile-control" id="genderToggle" type="button">Не указывать</button></label><div class="profile-popup" id="genderPopup" hidden><button type="button" data-gender="male">Мужской</button><button type="button" data-gender="female">Женский</button><button type="button" data-gender="">Не указывать</button></div><input id="profileGender" type="hidden"></div>
         </div>
         <label>Сохранённые адреса</label>
@@ -2901,7 +2908,21 @@
     monthNames.forEach((name,i)=>birthMonth.add(new Option(name,i)));
     const nowYear=new Date().getFullYear();
     for(let y=nowYear;y>=nowYear-120;y--) birthYear.add(new Option(y,y));
-    function birthLabel() { const v=birthInput.value; document.getElementById('birthToggle').textContent=v ? v.split('-').reverse().join('.') : 'Выберите дату'; }
+    const birthText=document.getElementById('birthText');
+    function birthLabel() { const v=birthInput.value; birthText.value=v ? v.split('-').reverse().join('.') : ''; birthText.setCustomValidity(''); }
+    function syncBirthText() {
+      const raw=birthText.value.trim();
+      if(!raw){birthInput.value='';birthText.setCustomValidity('');return true;}
+      const digits=raw.replace(/\D/g,'');
+      if(digits.length!==8 || !/^[0-9.\s/-]+$/.test(raw)){birthInput.value='';birthText.setCustomValidity('Введите дату в формате ДД.ММ.ГГГГ.');return false;}
+      const day=Number(digits.slice(0,2)),month=Number(digits.slice(2,4)),year=Number(digits.slice(4,8));
+      const date=new Date(year,month-1,day),today=new Date(); today.setHours(0,0,0,0);
+      if(year<nowYear-120 || date.getFullYear()!==year || date.getMonth()!==month-1 || date.getDate()!==day || date>today){birthInput.value='';birthText.setCustomValidity('Укажите действительную дату рождения, не позднее сегодняшнего дня.');return false;}
+      birthInput.value=String(year).padStart(4,'0')+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+      birthText.setCustomValidity('');return true;
+    }
+    birthText.addEventListener('input',()=>{syncBirthText(); birthPopup.hidden=true; document.getElementById('birthToggle').setAttribute('aria-expanded','false');});
+    birthText.addEventListener('blur',()=>{if(syncBirthText()) birthLabel();});
     function drawBirth() {
       const year=Number(birthYear.value), month=Number(birthMonth.value), grid=document.getElementById('birthGrid');
       grid.replaceChildren();
@@ -2914,15 +2935,15 @@
         const dt=new Date(year,month,day); btn.disabled=dt>today;
         const iso=year+'-'+String(month+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');
         if(birthInput.value===iso) btn.classList.add('selected');
-        btn.addEventListener('click',()=>{birthInput.value=iso;birthLabel();birthPopup.hidden=true;}); grid.append(btn);
+        btn.addEventListener('click',()=>{birthInput.value=iso;birthLabel();birthPopup.hidden=true;document.getElementById('birthToggle').setAttribute('aria-expanded','false');}); grid.append(btn);
       }
     }
     document.getElementById('birthToggle').addEventListener('click',()=>{
-      birthPopup.hidden=!birthPopup.hidden; document.getElementById('genderPopup').hidden=true;
+      birthPopup.hidden=!birthPopup.hidden; document.getElementById('birthToggle').setAttribute('aria-expanded',String(!birthPopup.hidden)); document.getElementById('genderPopup').hidden=true;
       if(!birthPopup.hidden){const dt=birthInput.value ? new Date(birthInput.value+'T12:00:00') : new Date(2000,0,1); birthYear.value=dt.getFullYear(); birthMonth.value=dt.getMonth();drawBirth();}
     });
     birthMonth.addEventListener('change',drawBirth); birthYear.addEventListener('change',drawBirth);
-    document.getElementById('birthClear').addEventListener('click',()=>{birthInput.value='';birthLabel();birthPopup.hidden=true;});
+    document.getElementById('birthClear').addEventListener('click',()=>{birthInput.value='';birthLabel();birthPopup.hidden=true;document.getElementById('birthToggle').setAttribute('aria-expanded','false');});
     const genderInput=document.getElementById('profileGender');
     function genderLabel(){ document.getElementById('genderToggle').textContent=genderInput.value==='male'?'Мужской':genderInput.value==='female'?'Женский':'Не указывать'; }
     document.getElementById('genderToggle').addEventListener('click',()=>{const p=document.getElementById('genderPopup'); p.hidden=!p.hidden;birthPopup.hidden=true;});
@@ -2936,7 +2957,7 @@
       document.getElementById('profileLast').value = data.last || '';
       document.getElementById('profileBirth').value = data.birth || '';
       document.getElementById('profileGender').value = ['male','female'].includes(data.gender) ? data.gender : '';
-      birthLabel(); genderLabel(); birthPopup.hidden=true; document.getElementById('genderPopup').hidden=true;
+      birthLabel(); genderLabel(); birthPopup.hidden=true; document.getElementById('birthToggle').setAttribute('aria-expanded','false'); document.getElementById('genderPopup').hidden=true;
       profileAddressDraft = Array.isArray(data.addresses) ? data.addresses.filter(value => typeof value === 'string' || (value && typeof value.address === 'string')) : [];
       renderProfileAddresses();
       document.getElementById('profileMessage').textContent = '';
