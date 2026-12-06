@@ -2365,31 +2365,26 @@
       if (btn) btn.disabled = true;
 
       try {
-	const response = await fetch('/api/send-code', {
-	method: 'POST',
-	headers: { 'Content-Type': 'application/json' },
-	body: JSON.stringify({ phone: phoneNumber })
-    	});
+        const response = await fetch('/api/send-code', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: phoneNumber })
+        });
+        const data = await response.json();
 
-       const data = await response.json();
-
-       if (data.success) {
-       // Сохраняем номер, чтобы передать его при проверке кода
-       window.pendingPhone = phoneNumber;
-      
-       // Переключаем интерфейс на ввод кода
-       showCodeInputStep(); 
- 
-        showToast('✓ Код отправлен в Telegram', '📱');
-    } else {
-      showToast('Ошибка: ' + (data.error || 'Не удалось отправить код'), '⚠️');
-      if (btn) btn.disabled = false;
-    }
-  } catch (err) {
-    showToast('Ошибка сети. Попробуйте позже.', '⚠️');
-    if (btn) btn.disabled = false;
-  }
-        closePhone();
+        if (response.ok && data.success && data.request_id) {
+          window.pendingPhone = phoneNumber;
+          window.pendingVerificationRequestId = data.request_id;
+          showToast('✓ Запрос кода принят Telegram', '📱');
+        } else {
+          showToast('Ошибка: ' + (data.error || 'Не удалось отправить код'), '⚠️');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Ошибка сети. Попробуйте позже.', '⚠️');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     };
     function validatePhone() {
       const input = document.getElementById('phoneInput');
