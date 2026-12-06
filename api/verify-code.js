@@ -4,7 +4,7 @@ export default async function handler(req, res) {
   }
 
   const { request_id, code } = req.body || {};
-  if (typeof request_id !== 'string' || !request_id || typeof code !== 'string' || !/\d{6}$/.test(code)) {
+  if (typeof request_id !== 'string' || !request_id || typeof code !== 'string' || !/^\d{6}$/.test(code)) {
     return res.status(400).json({ error: 'CODE_INVALID' });
   }
 
