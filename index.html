@@ -2933,7 +2933,29 @@
       birthInput.value=String(year).padStart(4,'0')+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
       birthText.setCustomValidity('');return true;
     }
-    birthText.addEventListener('input',()=>{syncBirthText(); birthPopup.hidden=true; document.getElementById('birthToggle').setAttribute('aria-expanded','false');});
+    function formatBirthDigits(digits) {
+      return [digits.slice(0,2),digits.slice(2,4),digits.slice(4,8)].filter(Boolean).join('.');
+    }
+    birthText.addEventListener('beforeinput',event=>{
+      const start=birthText.selectionStart, end=birthText.selectionEnd;
+      if(start!==end || start===null)return;
+      if(event.inputType==='deleteContentBackward' && start>0 && birthText.value[start-1]==='.') {
+        event.preventDefault(); birthText.setRangeText('',Math.max(0,start-2),start,'end'); birthText.dispatchEvent(new Event('input',{bubbles:true}));
+      } else if(event.inputType==='deleteContentForward' && birthText.value[start]==='.') {
+        event.preventDefault(); birthText.setRangeText('',start,Math.min(birthText.value.length,start+2),'end'); birthText.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+    });
+    birthText.addEventListener('input',()=>{
+      const cursor=birthText.selectionStart ?? birthText.value.length;
+      const before=birthText.value.slice(0,cursor).replace(/\D/g,'').length;
+      const digits=birthText.value.replace(/\D/g,'').slice(0,8);
+      birthText.value=formatBirthDigits(digits);
+      let caret=0, seen=0;
+      while(caret<birthText.value.length && seen<before){if(/[0-9]/.test(birthText.value[caret]))seen++;caret++;}
+      if(before>0 && caret<birthText.value.length && birthText.value[caret]==='.')caret++;
+      birthText.setSelectionRange(caret,caret);
+      syncBirthText(); birthPopup.hidden=true; document.getElementById('birthToggle').setAttribute('aria-expanded','false');
+    });
     birthText.addEventListener('blur',()=>{if(syncBirthText()) birthLabel();});
     function drawBirth() {
       const year=Number(birthYear.value), month=Number(birthMonth.value), grid=document.getElementById('birthGrid');
