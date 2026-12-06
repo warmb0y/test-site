@@ -1203,6 +1203,9 @@
     #genderPopup button:hover,.address-suggestions button:hover { background:#234332; }
     .address-suggestions { max-height:200px; overflow:auto; font:13px 'Lora'; color:var(--muted); }
     #profileAddresses { display:grid; gap:8px; }
+    .address-edit-overlay { z-index: 510; }
+    .profile-address-card { width:100%; text-align:left; border:1px solid rgba(127,217,160,.25); background:#172a1e; color:var(--text); border-radius:12px; padding:14px; cursor:pointer; font:14px 'Montserrat',sans-serif; overflow-wrap:anywhere; }
+    .profile-address-card:hover { border-color:var(--green-light); }
 </style>
 </head>
 <body>
@@ -1236,7 +1239,7 @@
         <button class="glass pill" onclick="openCart()">
           🛒 Корзина <span class="cart-badge" id="cartBadge">0</span>
         </button>
-        <button class="glass pill primary" onclick="openLogin()">Войти</button>
+        <button class="glass pill primary" id="desktopAccountButton" onclick="openLogin()">Войти</button>
       </div>
     </nav>
   </div>
@@ -1776,6 +1779,21 @@
         <div class="profile-message" id="profileMessage" role="status"></div>
         <button class="phone-submit" type="submit">Сохранить</button>
       </form>
+    </div>
+  </div>
+
+  <div class="profile-overlay address-edit-overlay" id="addressEditOverlay" role="dialog" aria-modal="true" aria-labelledby="addressEditTitle">
+    <div class="profile-modal">
+      <button class="phone-close" id="addressEditClose" type="button" aria-label="Закрыть">×</button>
+      <h2 id="addressEditTitle">Адрес</h2>
+      <div class="profile-form">
+        <label>Улица и номер дома <input type="text" id="addressEditInput" placeholder="Начните вводить адрес" maxlength="250" autocomplete="off"></label>
+        <div class="address-suggestions" id="addressEditSuggestions" hidden></div>
+        <label>Квартира <input type="text" id="addressEditApartment" placeholder="Необязательно" maxlength="30"></label>
+        <div class="profile-message" id="addressEditMessage" role="status"></div>
+        <button type="button" class="phone-submit" id="addressEditSave">Готово</button>
+        <button type="button" class="profile-small-btn" id="addressEditDelete">Удалить адрес</button>
+      </div>
     </div>
   </div>
 
@@ -2419,34 +2437,69 @@
     // Профиль хранится на этом устройстве для подтверждённого номера.
     let profilePhone = null;
     function profileKey() { return 'restaurant-profile:' + profilePhone; }
-    function addProfileAddress(value = '') {
-      const row = document.createElement('div'); row.className = 'profile-address';
-      const box = document.createElement('div'); box.className = 'address-box';
-      const parts = value.split(' · кв. '); value = parts[0];
-      const input = document.createElement('input'); input.type='text'; input.placeholder='Улица и номер дома'; input.maxLength=250; input.value=value; input.dataset.original=value; input.setAttribute('aria-label','Адрес');
-      const list = document.createElement('div'); list.className='address-suggestions'; list.hidden=true;
-      const remove = document.createElement('button'); remove.type='button'; remove.className='profile-small-btn'; remove.textContent='Удалить';
-      remove.addEventListener('click',()=>row.remove());
-      let timer, sequence=0;
-      input.addEventListener('input',()=>{
-        input.dataset.selected=''; clearTimeout(timer); const query=input.value.trim(); const seq=++sequence;
-        list.replaceChildren(); list.hidden=true;
-        if(query.length<3) return;
-        timer=setTimeout(async()=>{
-          try {
-            const response=await fetch('/api/address-suggestions?q='+encodeURIComponent(query));
-            const data=await response.json(); if(seq!==sequence) return;
-            if(!response.ok) throw new Error();
-            list.replaceChildren();
-            if(!data.suggestions.length) { const msg=document.createElement('div'); msg.textContent='Адреса не найдены'; list.append(msg); }
-            data.suggestions.forEach(item=>{const btn=document.createElement('button'); btn.type='button'; btn.textContent=item; btn.addEventListener('click',()=>{input.value=item; input.dataset.selected='1'; list.hidden=true;}); list.append(btn);});
-            list.hidden=false;
-          } catch(_) { if(seq===sequence) { list.textContent='Подсказки адресов временно недоступны'; list.hidden=false; } }
-        },350);
+    let profileAddressDraft = [];
+    let editingAddressIndex = null;
+    let addressOriginal = '', addressSelected = false, addressSequence = 0, addressTimer;
+    const addressOverlay = document.getElementById('addressEditOverlay');
+    const addressInput = document.getElementById('addressEditInput');
+    const addressApartment = document.getElementById('addressEditApartment');
+    const addressSuggestions = document.getElementById('addressEditSuggestions');
+    const addressMessage = document.getElementById('addressEditMessage');
+    function renderProfileAddresses() {
+      const container = document.getElementById('profileAddresses'); container.replaceChildren();
+      profileAddressDraft.forEach((value, index) => {
+        const card = document.createElement('button'); card.type = 'button'; card.className = 'profile-address-card';
+        card.textContent = value; card.setAttribute('aria-label', 'Редактировать адрес: ' + value);
+        card.addEventListener('click', () => openAddressEditor(index)); container.appendChild(card);
       });
-      const apartment=document.createElement('input'); apartment.type='text'; apartment.placeholder='Квартира (необязательно)'; apartment.maxLength=30; apartment.className='profile-apartment'; apartment.value=parts[1] || ''; apartment.setAttribute('aria-label','Квартира');
-      box.append(input,list,apartment); row.append(box,remove); document.getElementById('profileAddresses').appendChild(row);
     }
+    function openAddressEditor(index) {
+      editingAddressIndex = index; const parts = index === null ? [] : profileAddressDraft[index].split(' · кв. ');
+      addressOriginal = parts[0] || ''; addressSelected = false; addressInput.value = addressOriginal;
+      addressApartment.value = parts.slice(1).join(' · кв. '); addressMessage.textContent = '';
+      addressSuggestions.hidden = true; addressSuggestions.replaceChildren(); addressSequence++;
+      document.getElementById('addressEditTitle').textContent = index === null ? 'Добавить адрес' : 'Редактировать адрес';
+      document.getElementById('addressEditDelete').hidden = index === null;
+      addressOverlay.classList.add('open'); addressInput.focus();
+    }
+    function closeAddressEditor() {
+      addressOverlay.classList.remove('open'); clearTimeout(addressTimer); addressSequence++; addressSuggestions.hidden = true;
+    }
+    document.getElementById('addressEditClose').addEventListener('click', closeAddressEditor);
+    addressOverlay.addEventListener('click', event => { if (event.target === addressOverlay) closeAddressEditor(); });
+    document.getElementById('addressEditDelete').addEventListener('click', () => {
+      if (editingAddressIndex !== null) profileAddressDraft.splice(editingAddressIndex, 1);
+      renderProfileAddresses(); closeAddressEditor();
+    });
+    addressInput.addEventListener('input', () => {
+      addressSelected = false; clearTimeout(addressTimer); const query = addressInput.value.trim(); const seq = ++addressSequence;
+      addressSuggestions.replaceChildren(); addressSuggestions.hidden = true; addressMessage.textContent = '';
+      if (query.length < 3) return;
+      addressTimer = setTimeout(async () => {
+        try {
+          const response = await fetch('/api/address-suggestions?q=' + encodeURIComponent(query));
+          const data = await response.json(); if (seq !== addressSequence) return;
+          if (!response.ok) throw new Error();
+          addressSuggestions.replaceChildren();
+          if (!data.suggestions.length) { const msg = document.createElement('div'); msg.textContent = 'Адреса не найдены'; addressSuggestions.append(msg); }
+          data.suggestions.forEach(item => {
+            const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = item;
+            btn.addEventListener('click', () => { addressInput.value = item; addressSelected = true; addressSuggestions.hidden = true; });
+            addressSuggestions.append(btn);
+          });
+          addressSuggestions.hidden = false;
+        } catch (_) { if (seq === addressSequence) { addressSuggestions.textContent = 'Подсказки адресов временно недоступны'; addressSuggestions.hidden = false; } }
+      }, 350);
+    });
+    document.getElementById('addressEditSave').addEventListener('click', () => {
+      const address = addressInput.value.trim(), apartment = addressApartment.value.trim();
+      if (!address || (!addressSelected && address !== addressOriginal)) {
+        addressMessage.textContent = 'Выберите адрес из подсказок в Орехово-Зуеве.'; addressInput.focus(); return;
+      }
+      const value = address + (apartment ? ' · кв. ' + apartment : '');
+      if (editingAddressIndex === null) profileAddressDraft.push(value); else profileAddressDraft[editingAddressIndex] = value;
+      renderProfileAddresses(); closeAddressEditor();
+    });
 
     const birthInput=document.getElementById('profileBirth'), birthPopup=document.getElementById('birthPopup');
     const birthMonth=document.getElementById('birthMonth'), birthYear=document.getElementById('birthYear');
@@ -2490,8 +2543,8 @@
       document.getElementById('profileBirth').value = data.birth || '';
       document.getElementById('profileGender').value = ['male','female'].includes(data.gender) ? data.gender : '';
       birthLabel(); genderLabel(); birthPopup.hidden=true; document.getElementById('genderPopup').hidden=true;
-      document.getElementById('profileAddresses').replaceChildren();
-      (Array.isArray(data.addresses) ? data.addresses : []).forEach(addProfileAddress);
+      profileAddressDraft = Array.isArray(data.addresses) ? data.addresses.filter(value => typeof value === 'string') : [];
+      renderProfileAddresses();
       document.getElementById('profileMessage').textContent = '';
       document.getElementById('profileOverlay').classList.add('open');
       document.body.style.overflow = 'hidden';
@@ -2500,17 +2553,15 @@
       document.getElementById('profileOverlay').classList.remove('open');
       document.body.style.overflow = '';
     };
-    document.getElementById('profileAddAddress').addEventListener('click', () => addProfileAddress());
+    document.getElementById('profileAddAddress').addEventListener('click', () => openAddressEditor(null));
     document.getElementById('profileForm').addEventListener('submit', function(event) {
       event.preventDefault();
-      const invalid = Array.from(document.querySelectorAll('#profileAddresses .address-box > input:not(.profile-apartment)')).find(input => input.value.trim() && input.dataset.selected !== '1' && input.value !== input.dataset.original);
-      if (invalid) { document.getElementById('profileMessage').textContent = 'Выберите адрес из подсказок в Орехово-Зуеве.'; invalid.focus(); return; }
       const data = {
         first: document.getElementById('profileFirst').value.trim(),
         last: document.getElementById('profileLast').value.trim(),
         birth: document.getElementById('profileBirth').value,
         gender: document.getElementById('profileGender').value,
-        addresses: Array.from(document.querySelectorAll('#profileAddresses .address-box')).map(box => { const main=box.querySelector('input:not(.profile-apartment)').value.trim(); const apt=box.querySelector('.profile-apartment').value.trim(); return main ? main + (apt ? ' · кв. ' + apt : '') : ''; }).filter(Boolean)
+        addresses: profileAddressDraft.slice()
       };
       try {
         localStorage.setItem(profileKey(), JSON.stringify(data));
@@ -2611,6 +2662,7 @@
         if (response.ok && data.success) {
           showToast('Номер телефона подтверждён', '✅');
           profilePhone = window.pendingPhone;
+          document.getElementById('desktopAccountButton').textContent = 'Профиль';
           window.pendingPhone = null;
           window.pendingVerificationRequestId = null;
           closePhone();
