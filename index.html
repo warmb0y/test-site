@@ -1199,6 +1199,7 @@
     .birth-calendar-button:focus-visible { outline:2px solid var(--green-light); outline-offset:-3px; }
     .birth-calendar-button svg { width:19px; height:19px; }
     .birth-hint { display:block; margin-top:5px; color:var(--muted); font:11px 'Lora',serif; }
+    .profile-logout { color:var(--text); margin-top:-4px; }
     .profile-avatar { width:76px; height:76px; object-fit:cover; border-radius:50%; background:#1b3827; display:none; }
     .profile-avatar.visible { display:block; }
     .profile-address { display:flex; align-items:center; gap:8px; }
@@ -1995,6 +1996,7 @@
         <button type="button" class="profile-small-btn" id="profileAddAddress">Добавить адрес</button>
         <div class="profile-message" id="profileMessage" role="status"></div>
         <button class="phone-submit" type="submit">Сохранить</button>
+        <button class="profile-small-btn profile-logout" type="button" id="profileLogout">Выйти из профиля</button>
       </form>
     </div>
   </div>
@@ -2968,6 +2970,21 @@
       document.getElementById('profileOverlay').classList.remove('open');
       document.body.style.overflow = '';
     };
+    document.getElementById('profileLogout').addEventListener('click', () => {
+      profilePhone = null;
+      profileAddressDraft = [];
+      window.pendingPhone = null;
+      window.pendingVerificationRequestId = null;
+      document.getElementById('profileForm').reset();
+      birthInput.value = ''; birthLabel(); birthPopup.hidden = true;
+      document.getElementById('profileGender').value = ''; genderLabel();
+      document.getElementById('genderPopup').hidden = true;
+      document.getElementById('profileAddresses').replaceChildren();
+      document.getElementById('profileMessage').textContent = '';
+      document.getElementById('desktopAccountButton').textContent = 'Войти';
+      closeProfile();
+      showToast('Вы вышли из профиля', '✓');
+    });
     document.getElementById('profileAddAddress').addEventListener('click', () => openAddressEditor(null));
     document.getElementById('profileForm').addEventListener('submit', function(event) {
       event.preventDefault();
