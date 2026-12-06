@@ -1267,6 +1267,26 @@
       .dish-detail-actions { margin-top:0; }
       .dish-detail-modal .phone-close { background:rgba(8,20,13,.8); }
     }
+    .checkout-overlay { position:fixed; inset:0; z-index:800; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.8); backdrop-filter:blur(8px); }
+    .checkout-overlay[hidden] { display:none; }
+    .checkout-modal { position:relative; width:min(580px,100%); max-height:92vh; overflow:auto; padding:32px; border-radius:26px; border:1px solid rgba(127,217,160,.2); background:#0d1f15; color:var(--text); box-shadow:0 24px 80px #0008; }
+    .checkout-modal h2 { font:600 32px 'Cormorant Garamond',serif; padding-right:40px; margin:0 0 8px; }
+    .checkout-subtitle { color:var(--muted); font:14px/1.5 'Lora',serif; margin-bottom:18px; }
+    .checkout-summary { display:grid; gap:7px; padding:16px; border-radius:16px; background:rgba(255,255,255,.04); margin-bottom:18px; font:14px/1.4 'Lora',serif; }
+    .checkout-summary-line { display:flex; justify-content:space-between; gap:12px; }
+    .checkout-summary-line span:first-child { overflow-wrap:anywhere; }
+    .checkout-summary-total { padding-top:10px; margin-top:3px; border-top:1px solid rgba(255,255,255,.09); font-weight:600; color:var(--green-light); }
+    .checkout-form { display:grid; gap:14px; }
+    .checkout-form label { display:grid; gap:6px; color:var(--muted); font:13px 'Lora',serif; }
+    .checkout-form input,.checkout-form textarea,.checkout-form select { width:100%; min-width:0; padding:12px; border:1px solid rgba(255,255,255,.12); border-radius:12px; background:#172a1e; color:var(--text); font:14px 'Montserrat',sans-serif; }
+    .checkout-form textarea { resize:vertical; min-height:68px; }
+    .checkout-form select option { background:#172a1e; }
+    .checkout-form .phone-submit { margin:4px 0 0; font:600 14px 'Montserrat',sans-serif; }
+    .checkout-error { color:#ffb4a7; font:13px/1.5 'Lora',serif; }
+    .checkout-delivery[hidden],.checkout-pickup[hidden],.checkout-saved[hidden] { display:none; }
+    .checkout-delivery { display:grid; gap:14px; }
+    .checkout-pickup { color:var(--green-light); font:14px/1.5 'Lora',serif; }
+    @media(max-width:600px) { .checkout-modal { padding:24px 20px; } .checkout-form .profile-row { grid-template-columns:1fr; } }
 </style>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -1639,6 +1659,34 @@
       <div class="cart-row total"><span>Итого</span><span id="cartTotal">0 ₽</span></div>
       <div class="cart-minimum-note" id="cartMinimumNote" role="status" aria-live="polite"></div>
     <button class="checkout-btn" id="checkoutBtn" onclick="checkout()" disabled>Оформить заказ</button>
+    </div>
+  </div>
+
+  <div class="checkout-overlay" id="checkoutOverlay" hidden>
+    <div class="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+      <button class="phone-close" type="button" id="checkoutClose" aria-label="Закрыть">×</button>
+      <h2 id="checkoutTitle">Оформление заказа</h2>
+      <p class="checkout-subtitle" id="checkoutMode"></p>
+      <div class="checkout-summary" id="checkoutSummary"></div>
+      <form class="checkout-form" id="checkoutForm">
+        <div class="profile-row">
+          <label>Имя <input id="checkoutName" autocomplete="given-name" maxlength="80" required></label>
+          <label>Телефон <input id="checkoutPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="25" required></label>
+        </div>
+        <div class="checkout-delivery" id="checkoutDelivery">
+          <label class="checkout-saved" id="checkoutSavedWrap" hidden>Сохранённый адрес <select id="checkoutSaved"></select></label>
+          <label>Адрес доставки <input id="checkoutAddress" autocomplete="street-address" maxlength="250" placeholder="Улица, дом, квартира" required></label>
+          <div class="profile-row">
+            <label>Этаж <input id="checkoutFloor" maxlength="30" placeholder="Необязательно"></label>
+            <label>Подъезд <input id="checkoutEntrance" maxlength="30" placeholder="Необязательно"></label>
+          </div>
+          <label>Домофон <input id="checkoutIntercom" maxlength="40" placeholder="Необязательно"></label>
+        </div>
+        <p class="checkout-pickup" id="checkoutPickup" hidden>Самовывоз: Центральный бульвар, д. 4, 6 этаж</p>
+        <label>Комментарий к заказу <textarea id="checkoutComment" maxlength="500" placeholder="Необязательно"></textarea></label>
+        <p class="checkout-error" id="checkoutError" role="alert" hidden></p>
+        <button class="phone-submit" id="checkoutSubmit" type="submit">Отправить заказ</button>
+      </form>
     </div>
   </div>
 
@@ -3061,50 +3109,74 @@
       }
     };
 
-    window.checkout = async function() {
-      const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-      if (subtotal < MIN_ORDER) {
-        showToast('Добавьте ещё ' + (MIN_ORDER - subtotal) + ' ₽ для заказа', '🛒');
-        return;
-      }
-      
-      const btn = document.getElementById('checkoutBtn');
-      const originalText = btn.textContent;
-      btn.textContent = 'Отправка...';
-      btn.disabled = true;
-
-      const itemsText = cart.map(item => `${item.name} x${item.qty} = ${item.price * item.qty} ₽`).join('\n');
-      const total = subtotal;
-
-      try {
-        const res = await fetch(TG_ENDPOINT, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: 'order',
-            fulfillment: fulfillmentMode,
-            items: itemsText,
-            subtotal: subtotal,
-            total: total
-          })
-        });
-
-        if (res.ok) {
-          showToast(fulfillmentMode === 'pickup' ? '✓ Заказ на самовывоз отправлен' : '✓ Заказ на доставку отправлен', '🎉');
-          cart = [];
-          updateCart();
-          closeCart();
-        } else {
-          showToast('❌ Ошибка при оформлении заказа', '⚠️');
-        }
-      } catch (err) {
-        console.error(err);
-        showToast('❌ Сервер недоступен', '⚠️');
-      } finally {
-        btn.textContent = originalText;
-        btn.disabled = false;
-      }
+    const checkoutOverlay = document.getElementById('checkoutOverlay');
+    const checkoutForm = document.getElementById('checkoutForm');
+    let checkoutAddresses = [];
+    function closeCheckout() {
+      checkoutOverlay.hidden = true;
+      document.body.style.overflow = document.getElementById('cartDrawer').classList.contains('open') ? 'hidden' : '';
+      document.getElementById('checkoutBtn').focus();
+    }
+    function applyCheckoutAddress(index) {
+      const entry = checkoutAddresses[index]; if (!entry) return;
+      const isText=typeof entry==='string';
+      document.getElementById('checkoutAddress').value=isText ? entry : entry.address+(entry.apartment ? ', кв. '+entry.apartment : '');
+      document.getElementById('checkoutFloor').value=isText ? '' : (entry.floor || '');
+      document.getElementById('checkoutEntrance').value=isText ? '' : (entry.entrance || '');
+      document.getElementById('checkoutIntercom').value=isText ? '' : (entry.intercom || '');
+    }
+    document.getElementById('checkoutSaved').addEventListener('change',event=>{
+      if(event.target.value!=='') applyCheckoutAddress(Number(event.target.value));
+      else ['checkoutAddress','checkoutFloor','checkoutEntrance','checkoutIntercom'].forEach(id=>document.getElementById(id).value='');
+    });
+    window.checkout = function() {
+      const total=cart.reduce((sum,item)=>sum+item.price*item.qty,0);
+      if(total<MIN_ORDER){ showToast('Добавьте ещё '+(MIN_ORDER-total)+' ₽ для заказа','🛒'); return; }
+      checkoutForm.reset();
+      document.getElementById('checkoutError').hidden=true;
+      const isDelivery=fulfillmentMode==='delivery';
+      document.getElementById('checkoutMode').textContent=isDelivery ? 'Доставка по Орехово-Зуеву' : 'Самовывоз из ресторана';
+      document.getElementById('checkoutDelivery').hidden=!isDelivery;
+      document.getElementById('checkoutPickup').hidden=isDelivery;
+      document.getElementById('checkoutAddress').required=isDelivery;
+      let profile={}; if(profilePhone){try{profile=JSON.parse(localStorage.getItem(profileKey())||'{}');}catch(_){}}
+      document.getElementById('checkoutName').value=[profile.first,profile.last].filter(Boolean).join(' ');
+      document.getElementById('checkoutPhone').value=profilePhone||'';
+      checkoutAddresses=Array.isArray(profile.addresses) ? profile.addresses.filter(a=>typeof a==='string'||(a&&typeof a.address==='string')) : [];
+      const selector=document.getElementById('checkoutSaved'); selector.replaceChildren();
+      checkoutAddresses.forEach((entry,index)=>{const option=document.createElement('option'); option.value=index; option.textContent=typeof entry==='string'?entry:entry.address+(entry.apartment?', кв. '+entry.apartment:''); selector.append(option);});
+      const manual=document.createElement('option'); manual.value=''; manual.textContent='Ввести другой адрес'; selector.append(manual);
+      document.getElementById('checkoutSavedWrap').hidden=!checkoutAddresses.length;
+      if(checkoutAddresses.length) applyCheckoutAddress(0);
+      const summary=document.getElementById('checkoutSummary'); summary.replaceChildren();
+      cart.forEach(item=>{const row=document.createElement('div'); row.className='checkout-summary-line'; const name=document.createElement('span'); name.textContent=item.name+' × '+item.qty; const price=document.createElement('span'); price.textContent=(item.price*item.qty)+' ₽'; row.append(name,price); summary.append(row);});
+      const line=document.createElement('div'); line.className='checkout-summary-line checkout-summary-total'; const label=document.createElement('span'); label.textContent='Итого'; const amount=document.createElement('span'); amount.textContent=total+' ₽'; line.append(label,amount); summary.append(line);
+      checkoutOverlay.hidden=false; document.body.style.overflow='hidden'; document.getElementById('checkoutName').focus();
     };
+    document.getElementById('checkoutClose').addEventListener('click',closeCheckout);
+    checkoutOverlay.addEventListener('click',event=>{if(event.target===checkoutOverlay)closeCheckout();});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!checkoutOverlay.hidden){event.preventDefault();closeCheckout();}});
+    checkoutForm.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const error=document.getElementById('checkoutError'); error.hidden=true;
+      const name=document.getElementById('checkoutName').value.trim(), phone=document.getElementById('checkoutPhone').value.trim();
+      const digits=phone.replace(/\D/g,''); const address=document.getElementById('checkoutAddress').value.trim();
+      const subtotal=cart.reduce((sum,item)=>sum+item.price*item.qty,0);
+      if(!name || digits.length<10 || digits.length>15 || (fulfillmentMode==='delivery' && !address)){error.textContent='Проверьте имя, номер телефона и адрес доставки.'; error.hidden=false; return;}
+      if(subtotal<MIN_ORDER){error.textContent='Минимальная сумма заказа — '+MIN_ORDER+' ₽.'; error.hidden=false; return;}
+      const btn=document.getElementById('checkoutSubmit'); btn.disabled=true; btn.textContent='Отправка…';
+      try {
+        const res=await fetch(TG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+          type:'order',fulfillment:fulfillmentMode,items:cart.map(item=>item.name+' x'+item.qty+' = '+(item.price*item.qty)+' ₽').join('\n'),subtotal,total:subtotal,
+          name,phone,address:fulfillmentMode==='delivery'?address:'',floor:fulfillmentMode==='delivery'?document.getElementById('checkoutFloor').value.trim():'',
+          entrance:fulfillmentMode==='delivery'?document.getElementById('checkoutEntrance').value.trim():'',intercom:fulfillmentMode==='delivery'?document.getElementById('checkoutIntercom').value.trim():'',
+          comment:document.getElementById('checkoutComment').value.trim()
+        })});
+        if(!res.ok) throw new Error('Order request failed');
+        cart=[]; updateCart(); closeCheckout(); closeCart(); showToast('✓ Заказ отправлен','🎉');
+      } catch(_) {error.textContent='Не удалось отправить заказ. Попробуйте ещё раз или позвоните в ресторан.'; error.hidden=false;}
+      finally {btn.disabled=false; btn.textContent='Отправить заказ';}
+    });
 
     // ============ ДРОПДАУНЫ / КАЛЕНДАРЬ ============
     function toggleDropdown(dropdownId, inputElement) {
