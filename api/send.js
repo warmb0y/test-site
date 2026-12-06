@@ -44,6 +44,8 @@ export default async function handler(req, res) {
       data.floor && 'Этаж: ' + clean(data.floor),
       data.entrance && 'Подъезд: ' + clean(data.entrance),
       data.intercom && 'Домофон: ' + clean(data.intercom),
+      data.people && 'Количество персон: ' + clean(data.people),
+      data.payment && 'Способ оплаты: ' + (data.payment === 'cash' ? 'Наличными' : data.payment === 'card' ? 'Картой при получении' : clean(data.payment)),
       data.comment && 'Комментарий: ' + clean(data.comment)
     ].filter(Boolean);
     message = '🛒 Новый заказ!\n\n' +
