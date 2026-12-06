@@ -1225,23 +1225,40 @@
     .ymap-pin { width:20px; height:20px; background:#3ea56a; border:3px solid white; border-radius:50%; transform:translate(-50%,-50%); box-shadow:0 2px 8px #0009; }
     .dish-card,.dish-row { cursor:pointer; }
     .dish-card:focus-visible,.dish-row:focus-visible { outline:2px solid var(--green-light); outline-offset:3px; }
-    .dish-detail-overlay { position:fixed; inset:0; z-index:700; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.8); backdrop-filter:blur(8px); }
+    .dish-detail-overlay { position:fixed; inset:0; z-index:700; display:flex; align-items:center; justify-content:center; padding:24px; background:rgba(0,0,0,.8); backdrop-filter:blur(8px); }
     .dish-detail-overlay[hidden] { display:none; }
-    .dish-detail-modal { position:relative; width:min(760px,100%); max-height:90vh; overflow-y:auto; background:#0d1f15; border:1px solid rgba(62,165,106,.25); border-radius:28px; padding:28px; color:var(--text); }
-    .dish-detail-main { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
-    .dish-detail-image { background:linear-gradient(135deg,#123322,#08160e); aspect-ratio:4/3; border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:70px; overflow:hidden; }
-    .dish-detail-image img { width:100%; height:100%; object-fit:cover; }
-    .dish-detail-info h2 { font:600 30px 'Cormorant Garamond',serif; padding-right:32px; margin-bottom:12px; }
-    .dish-detail-desc,.dish-detail-weight { font:14px/1.6 'Lora',serif; color:var(--muted); margin:0 0 14px; }
-    .dish-detail-price { font:600 20px 'Lora',serif; margin:18px 0; }
-    .dish-detail-add { width:100%; margin:0; }
-    .dish-recs-title { font:600 22px 'Cormorant Garamond',serif; margin:24px 0 12px; }
-    .dish-recs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
-    .dish-rec { background:rgba(255,255,255,.04); border:1px solid rgba(62,165,106,.18); border-radius:14px; padding:10px; color:var(--text); text-align:left; font:14px 'Lora',serif; cursor:pointer; }
-    .dish-rec .dish-rec-img { height:90px; border-radius:10px; background:#123322; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:38px; margin-bottom:8px; }
+    .dish-detail-modal { position:relative; width:min(1000px,100%); max-height:min(760px,90vh); overflow:auto; background:#0d1f15; border:1px solid rgba(127,217,160,.18); border-radius:26px; color:var(--text); box-shadow:0 28px 90px rgba(0,0,0,.45); }
+    .dish-detail-main { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); min-height:520px; }
+    .dish-detail-image { position:relative; background:linear-gradient(145deg,#173e2a,#081710); min-height:100%; display:flex; align-items:center; justify-content:center; font-size:90px; overflow:hidden; }
+    .dish-detail-image img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+    .dish-detail-info { min-width:0; display:flex; flex-direction:column; padding:38px 32px 26px; }
+    .dish-detail-info h2 { font:600 36px/1.05 'Cormorant Garamond',serif; padding-right:34px; margin-bottom:12px; }
+    .dish-detail-desc { font:14px/1.65 'Lora',serif; color:var(--muted); margin:0 0 16px; }
+    .dish-detail-weight { align-self:flex-start; font:500 12px 'Montserrat',sans-serif; color:var(--green-light); background:rgba(62,165,106,.12); border-radius:20px; padding:7px 12px; margin:0 0 22px; }
+    .dish-detail-price { font:600 24px 'Lora',serif; margin:0 0 20px; }
+    .dish-detail-actions { display:flex; gap:12px; margin-top:auto; padding-top:20px; border-top:1px solid rgba(255,255,255,.08); }
+    .dish-detail-qty { display:flex; align-items:center; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08); border-radius:999px; }
+    .dish-detail-qty button { width:38px; height:46px; border:0; background:none; color:var(--text); font:20px 'Montserrat',sans-serif; cursor:pointer; }
+    .dish-detail-qty output { min-width:20px; text-align:center; font:600 14px 'Montserrat',sans-serif; }
+    .dish-detail-add { flex:1; min-width:0; width:auto; margin:0; }
+    .dish-detail-modal .phone-close { z-index:2; top:18px; right:18px; }
+    .dish-recs-title { font:600 24px 'Cormorant Garamond',serif; margin:0 0 12px; }
+    .dish-recs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:22px; }
+    .dish-rec { background:rgba(255,255,255,.035); border:1px solid rgba(127,217,160,.12); border-radius:14px; padding:8px; color:var(--text); text-align:left; font:12px/1.35 'Lora',serif; cursor:pointer; }
+    .dish-rec:hover,.dish-rec:focus-visible { border-color:var(--green); background:rgba(62,165,106,.1); }
+    .dish-rec .dish-rec-img { height:76px; border-radius:9px; background:#123322; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:32px; margin-bottom:8px; }
     .dish-rec-img img { width:100%; height:100%; object-fit:cover; }
     .dish-rec-price { display:block; margin-top:6px; color:var(--green-light); }
-    @media(max-width:600px) { .dish-detail-modal { padding:20px; } .dish-detail-main { grid-template-columns:1fr; gap:16px; } .dish-detail-image { max-height:230px; } .dish-recs { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media(max-width:700px) {
+      .dish-detail-overlay { padding:12px; }
+      .dish-detail-modal { max-height:92vh; }
+      .dish-detail-main { grid-template-columns:1fr; min-height:0; }
+      .dish-detail-image { min-height:230px; height:35vh; max-height:320px; }
+      .dish-detail-info { padding:24px 20px; }
+      .dish-detail-info h2 { font-size:30px; }
+      .dish-detail-actions { margin-top:0; }
+      .dish-detail-modal .phone-close { background:rgba(8,20,13,.8); }
+    }
 </style>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -1624,14 +1641,21 @@
         <div class="dish-detail-image" id="dishDetailImage"></div>
         <div class="dish-detail-info">
           <h2 id="dishDetailTitle"></h2>
-          <p class="dish-detail-desc" id="dishDetailDescription"></p>
           <p class="dish-detail-weight" id="dishDetailWeight"></p>
+          <p class="dish-detail-desc" id="dishDetailDescription"></p>
           <div class="dish-detail-price" id="dishDetailPrice"></div>
-          <button type="button" class="phone-submit dish-detail-add" id="dishDetailAdd">Добавить в корзину</button>
+          <h3 class="dish-recs-title">Вам также может понравиться</h3>
+          <div class="dish-recs" id="dishRecommendations"></div>
+          <div class="dish-detail-actions">
+            <div class="dish-detail-qty" aria-label="Количество блюда">
+              <button type="button" id="dishQtyMinus" aria-label="Уменьшить количество">−</button>
+              <output id="dishQty" aria-live="polite">1</output>
+              <button type="button" id="dishQtyPlus" aria-label="Увеличить количество">+</button>
+            </div>
+            <button type="button" class="phone-submit dish-detail-add" id="dishDetailAdd">Добавить в корзину</button>
+          </div>
         </div>
       </div>
-      <h3 class="dish-recs-title">Вам также может понравиться</h3>
-      <div class="dish-recs" id="dishRecommendations"></div>
     </div>
   </div>
 
@@ -2389,10 +2413,19 @@
         container.append(image);
       } else container.textContent = dish.emoji || '🍽';
     }
+    let dishDetailQuantity = 1;
+    function updateDishQuantity() {
+      document.getElementById('dishQty').textContent = dishDetailQuantity;
+      const dish = menu.find(item => item.id === activeDishId);
+      document.getElementById('dishDetailAdd').textContent = dish ? 'В корзину · ' + (dish.price * dishDetailQuantity) + ' ₽' : 'Добавить в корзину';
+      document.getElementById('dishQtyMinus').disabled = dishDetailQuantity <= 1;
+    }
+    document.getElementById('dishQtyMinus').addEventListener('click',()=>{ if(dishDetailQuantity>1){ dishDetailQuantity--; updateDishQuantity(); } });
+    document.getElementById('dishQtyPlus').addEventListener('click',()=>{ if(dishDetailQuantity<99){ dishDetailQuantity++; updateDishQuantity(); } });
     function openDishDetail(id, trigger) {
       const dish = menu.find(item => item.id === id); if (!dish) return;
       if (dishDetailOverlay.hidden) { dishDetailTrigger = trigger || document.activeElement; previousBodyOverflow = document.body.style.overflow; }
-      activeDishId = id;
+      activeDishId = id; dishDetailQuantity = 1; updateDishQuantity();
       document.getElementById('dishDetailTitle').textContent = dish.name;
       document.getElementById('dishDetailDescription').textContent = dish.fullDescription || dish.desc || 'Описание уточняется';
       document.getElementById('dishDetailWeight').textContent = dish.weight ? 'Вес: ' + dish.weight : 'Вес уточняется';
@@ -2417,7 +2450,7 @@
     }
     document.getElementById('dishDetailClose').addEventListener('click',closeDishDetail);
     dishDetailOverlay.addEventListener('click',event=>{if(event.target===dishDetailOverlay)closeDishDetail();});
-    document.getElementById('dishDetailAdd').addEventListener('click',()=>{if(activeDishId!==null) addToCart(activeDishId);});
+    document.getElementById('dishDetailAdd').addEventListener('click',()=>{if(activeDishId!==null){ const dish=menu.find(item=>item.id===activeDishId); if(!dish)return; const existing=cart.find(item=>item.id===activeDishId); if(existing) existing.qty+=dishDetailQuantity; else cart.push({...dish,qty:dishDetailQuantity}); updateCart(); showToast('✓ ' + dish.name + ' добавлено'); }});
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!dishDetailOverlay.hidden){event.preventDefault();closeDishDetail();}});
     ['menuGrid','mobileMenuList'].forEach(id=>{
       const grid=document.getElementById(id); if(!grid)return;
