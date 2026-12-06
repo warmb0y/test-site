@@ -1246,7 +1246,14 @@
     .dish-recs[hidden] { display:none; }
     .dish-recs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:22px; }
     .dish-rec { background:rgba(255,255,255,.035); border:1px solid rgba(127,217,160,.12); border-radius:14px; padding:8px; color:var(--text); text-align:left; font:12px/1.35 'Lora',serif; cursor:pointer; }
-    .dish-rec:hover,.dish-rec:focus-visible { border-color:var(--green); background:rgba(62,165,106,.1); }
+    .dish-rec:focus-within { border-color:var(--green); }
+    .dish-rec-select { display:block; width:100%; padding:0; border:0; background:none; color:inherit; text-align:left; font:inherit; cursor:pointer; }
+    .dish-rec-select:hover { color:var(--green-light); }
+    .dish-rec-controls { display:flex; align-items:center; justify-content:space-between; margin-top:8px; border-radius:999px; background:rgba(0,0,0,.22); }
+    .dish-rec-controls[hidden] { display:none; }
+    .dish-rec-controls button { width:32px; height:32px; border:0; border-radius:50%; background:transparent; color:var(--text); font-size:18px; cursor:pointer; }
+    .dish-rec-controls button:hover { background:rgba(62,165,106,.2); }
+    .dish-rec-controls output { font:600 13px 'Montserrat',sans-serif; }
     .dish-rec .dish-rec-img { height:76px; border-radius:9px; background:#123322; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:32px; margin-bottom:8px; }
     .dish-rec-img img { width:100%; height:100%; object-fit:cover; }
     .dish-rec-price { display:block; margin-top:6px; color:var(--green-light); }
@@ -2419,10 +2426,12 @@
       } else container.textContent = dish.emoji || '🍽';
     }
     let dishDetailQuantity = 1;
+    let selectedRecommendations = new Map();
     function updateDishQuantity() {
       document.getElementById('dishQty').textContent = dishDetailQuantity;
       const dish = menu.find(item => item.id === activeDishId);
-      document.getElementById('dishDetailAdd').textContent = dish ? 'В корзину · ' + (dish.price * dishDetailQuantity) + ' ₽' : 'Добавить в корзину';
+      const extrasTotal = [...selectedRecommendations].reduce((sum, [id, qty]) => sum + (menu.find(item => item.id === id)?.price || 0) * qty, 0);
+      document.getElementById('dishDetailAdd').textContent = dish ? 'В корзину · ' + (dish.price * dishDetailQuantity + extrasTotal) + ' ₽' : 'Добавить в корзину';
       document.getElementById('dishQtyMinus').disabled = dishDetailQuantity <= 1;
     }
     document.getElementById('dishQtyMinus').addEventListener('click',()=>{ if(dishDetailQuantity>1){ dishDetailQuantity--; updateDishQuantity(); } });
@@ -2430,7 +2439,7 @@
     function openDishDetail(id, trigger) {
       const dish = menu.find(item => item.id === id); if (!dish) return;
       if (dishDetailOverlay.hidden) { dishDetailTrigger = trigger || document.activeElement; previousBodyOverflow = document.body.style.overflow; }
-      activeDishId = id; dishDetailQuantity = 1; updateDishQuantity();
+      activeDishId = id; dishDetailQuantity = 1; selectedRecommendations = new Map(); updateDishQuantity();
       document.getElementById('dishDetailTitle').textContent = dish.name;
       document.getElementById('dishDetailDescription').textContent = dish.fullDescription || dish.desc || 'Описание уточняется';
       document.getElementById('dishDetailWeight').textContent = dish.weight ? 'Вес: ' + dish.weight : 'Вес уточняется';
@@ -2440,11 +2449,28 @@
       const explicit = Array.isArray(dish.recommendations) ? dish.recommendations.map(id => menu.find(item => item.id === id)).filter(item => item && item.id !== dish.id) : [];
       const related = Array.isArray(dish.recommendations) ? explicit : menu.filter(item => item.id !== dish.id && item.cat === dish.cat).slice(0,3);
       related.slice(0,3).forEach(item => {
-        const button=document.createElement('button'); button.type='button'; button.className='dish-rec';
+        const card=document.createElement('div'); card.className='dish-rec';
+        const select=document.createElement('button'); select.type='button'; select.className='dish-rec-select'; select.setAttribute('aria-label','Добавить '+item.name);
         const img=document.createElement('span'); img.className='dish-rec-img'; fillDishImage(img,item);
         const title=document.createElement('span'); title.textContent=item.name;
         const price=document.createElement('span'); price.className='dish-rec-price'; price.textContent=item.price+' ₽';
-        button.append(img,title,price); button.addEventListener('click',()=>openDishDetail(item.id)); recs.append(button);
+        select.append(img,title,price);
+        const controls=document.createElement('div'); controls.className='dish-rec-controls'; controls.hidden=true;
+        const minus=document.createElement('button'); minus.type='button'; minus.textContent='−'; minus.setAttribute('aria-label','Уменьшить количество: '+item.name);
+        const count=document.createElement('output'); count.setAttribute('aria-live','polite');
+        const plus=document.createElement('button'); plus.type='button'; plus.textContent='+'; plus.setAttribute('aria-label','Увеличить количество: '+item.name);
+        controls.append(minus,count,plus);
+        function setCount(qty) {
+          qty=Math.max(0,Math.min(99,qty));
+          if(qty) selectedRecommendations.set(item.id,qty); else selectedRecommendations.delete(item.id);
+          controls.hidden=qty===0; count.textContent=qty;
+          select.setAttribute('aria-label',(qty ? 'Добавить ещё: ' : 'Добавить ')+item.name);
+          updateDishQuantity();
+        }
+        select.addEventListener('click',()=>setCount((selectedRecommendations.get(item.id)||0)+1));
+        minus.addEventListener('click',()=>setCount((selectedRecommendations.get(item.id)||0)-1));
+        plus.addEventListener('click',()=>setCount((selectedRecommendations.get(item.id)||0)+1));
+        card.append(select,controls); recs.append(card);
       });
       const heading=document.querySelector('.dish-recs-title'); heading.hidden=related.length===0; recs.hidden=related.length===0;
       dishDetailOverlay.hidden=false; document.body.style.overflow='hidden'; document.getElementById('dishDetailClose').focus();
@@ -2455,7 +2481,12 @@
     }
     document.getElementById('dishDetailClose').addEventListener('click',closeDishDetail);
     dishDetailOverlay.addEventListener('click',event=>{if(event.target===dishDetailOverlay)closeDishDetail();});
-    document.getElementById('dishDetailAdd').addEventListener('click',()=>{if(activeDishId!==null){ const dish=menu.find(item=>item.id===activeDishId); if(!dish)return; const existing=cart.find(item=>item.id===activeDishId); if(existing) existing.qty+=dishDetailQuantity; else cart.push({...dish,qty:dishDetailQuantity}); updateCart(); showToast('✓ ' + dish.name + ' добавлено'); }});
+    document.getElementById('dishDetailAdd').addEventListener('click',()=>{
+      const dish=menu.find(item=>item.id===activeDishId); if(!dish)return;
+      const selections=[[dish,dishDetailQuantity],...[...selectedRecommendations].map(([id,qty])=>[menu.find(item=>item.id===id),qty])];
+      selections.forEach(([item,qty])=>{if(!item || !qty)return; const existing=cart.find(entry=>entry.id===item.id); if(existing) existing.qty+=qty; else cart.push({...item,qty});});
+      updateCart(); showToast('✓ '+dish.name+' добавлено'); closeDishDetail();
+    });
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!dishDetailOverlay.hidden){event.preventDefault();closeDishDetail();}});
     ['menuGrid','mobileMenuList'].forEach(id=>{
       const grid=document.getElementById(id); if(!grid)return;
