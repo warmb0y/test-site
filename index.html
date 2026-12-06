@@ -282,6 +282,15 @@
       display: flex; gap: 48px; margin-top: 64px;
       animation: fadeRise 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.5s both; flex-wrap: wrap;
     }
+    .hero-orders { display:flex; align-items:center; gap:15px; width:min(520px,100%); margin-top:32px; padding:14px 18px; border:1px solid rgba(127,217,160,.15); border-radius:20px; background:rgba(30,75,47,.38); color:var(--text); text-align:left; cursor:pointer; transition:background .2s,border-color .2s,transform .2s; }
+    .hero-orders:hover { background:rgba(40,100,62,.48); border-color:rgba(127,217,160,.38); transform:translateY(-2px); }
+    .hero-orders:focus-visible { outline:2px solid var(--green-light); outline-offset:3px; }
+    .hero-orders-icon { display:grid; place-items:center; flex:0 0 42px; height:42px; border-radius:50%; background:var(--green); color:#07180d; }
+    .hero-orders-icon svg { width:21px; height:21px; }
+    .hero-orders-copy { display:grid; gap:4px; flex:1; min-width:0; }
+    .hero-orders-title { font:600 15px 'Montserrat',sans-serif; }
+    .hero-orders-subtitle { color:var(--muted); font:13px 'Lora',serif; }
+    .hero-orders-arrow { color:var(--green-light); font:20px 'Montserrat',sans-serif; }
     .hero-stat .num { color: #f9e79f; font-size: 34px; font-weight: 500; letter-spacing: -0.02em; }
     .hero-stat .num .cur { font-size: 18px; color: var(--muted); }
     .hero-stat .lbl { font-size: 16px; color: var(--muted); margin-top: 4px; }
@@ -1441,9 +1450,6 @@
           <button class="glass pill" onclick="openBooking()">
             ЗАБРОНИРОВАТЬ СТОЛ
           </button>
-          <button class="glass pill" onclick="openOrders()">
-            МОИ ЗАКАЗЫ
-          </button>
         </div>
         <div class="hero-stats">
           <div class="hero-stat">
@@ -1459,6 +1465,13 @@
             <div class="lbl">график работы ресторана</div>
           </div>
         </div>
+        <button type="button" class="hero-orders" onclick="openOrders()">
+          <span class="hero-orders-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>
+          </span>
+          <span class="hero-orders-copy"><span class="hero-orders-title">Мои заказы</span><span class="hero-orders-subtitle">История заказов</span></span>
+          <span class="hero-orders-arrow" aria-hidden="true">→</span>
+        </button>
       </div>
     </section>
 
