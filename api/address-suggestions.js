@@ -1,0 +1,31 @@
+export default async function handler(req, res) {
+  if (req.method !== 'GET') return res.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
+  const query = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 150) : '';
+  if (query.length < 3) return res.status(200).json({ suggestions: [] });
+  const token = process.env.DADATA_API_KEY;
+  if (!token) return res.status(503).json({ error: 'ADDRESS_SERVICE_NOT_CONFIGURED' });
+  try {
+    const response = await fetch('https://suggestions.dadata.ru/suggestions/api/4_1/rs/suggest/address', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Authorization': `Token ${token}` },
+      body: JSON.stringify({
+        query,
+        count: 15,
+        locations: [{ region: 'Московская', city: 'Орехово-Зуево' }],
+        restrict_value: true,
+        from_bound: { value: 'street' },
+        to_bound: { value: 'house' }
+      })
+    });
+    if (!response.ok) return res.status(502).json({ error: 'ADDRESS_SERVICE_ERROR' });
+    const data = await response.json();
+    const suggestions = (data.suggestions || []).filter(item => {
+      const d = item.data || {};
+      return d.region === 'Московская' && d.city === 'Орехово-Зуево' && !d.settlement && !!d.street && !!d.house;
+    }).map(item => item.value);
+    return res.status(200).json({ suggestions: [...new Set(suggestions)].slice(0, 8) });
+  } catch (error) {
+    console.error('Address suggestions failed', error);
+    return res.status(502).json({ error: 'ADDRESS_SERVICE_ERROR' });
+  }
+}
