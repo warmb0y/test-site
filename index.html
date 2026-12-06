@@ -1015,6 +1015,9 @@
     .legal-item-btn:hover { background: rgba(62, 165, 106, 0.1); border-color: rgba(62, 165, 106, 0.3); color: var(--green-light); }
     .legal-item-btn svg { color: var(--muted); transition: color 0.2s; flex-shrink: 0; }
     .legal-back-btn { width: 100%; height: 54px; border-radius: 27px; border: 1px solid rgba(255,255,255,0.1); background: transparent; color: var(--text); font-size: 16px; font-weight: 500; cursor: pointer; transition: background 0.2s; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 10px; }
+    #legalDocumentView[hidden], #legalListView[hidden] { display:none; }
+    .legal-document-notice { color:var(--muted); font:14px/1.6 'Lora',serif; margin:0 0 16px; }
+    .legal-document-contact { display:inline-block; color:var(--green-light); font:14px 'Montserrat',sans-serif; margin-bottom:28px; }
     .legal-back-btn:hover { background: rgba(255,255,255,0.05); }
 
     @keyframes fadeRise {
@@ -1939,7 +1942,7 @@
       <p>Бонусы, История заказов и быстрое оформление</p>
       <button class="login-btn" onclick="openPhone()">Войти по номеру телефона</button>
       <div class="login-legal">
-        Продолжая, вы соглашаетесь с <a href="#" onclick="event.preventDefault(); openLegal()">юридическими документами</a>
+        <a href="#" onclick="event.preventDefault(); openLegal()">Юридические документы</a>
       </div>
     </div>
   </div>
@@ -2023,22 +2026,29 @@
   <!-- ================= ЮРИДИЧЕСКИЕ ================= -->
   <div class="legal-overlay" id="legalOverlay" onclick="if(event.target === this) closeLegal()">
     <div class="legal-modal">
-      <h2>Юридические документы</h2>
+      <div id="legalListView"><h2>Юридические документы</h2>
       <div class="legal-btn-list">
-        <button class="legal-item-btn" onclick="alert('Договор с рестораном')">Договор с рестораном
+        <button class="legal-item-btn" type="button" onclick="openLegalDocument('Договор с рестораном')">Договор с рестораном
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
-        <button class="legal-item-btn" onclick="alert('Пользовательское соглашение')">Пользовательское соглашение
+        <button class="legal-item-btn" type="button" onclick="openLegalDocument('Пользовательское соглашение')">Пользовательское соглашение
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
-        <button class="legal-item-btn" onclick="alert('Политика конфиденциальности')">Политика конфиденциальности
+        <button class="legal-item-btn" type="button" onclick="openLegalDocument('Политика конфиденциальности')">Политика конфиденциальности
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
-        <button class="legal-item-btn" onclick="alert('Условия обработки персональных данных')">Условия обработки персональных данных
+        <button class="legal-item-btn" type="button" onclick="openLegalDocument('Условия обработки персональных данных')">Условия обработки персональных данных
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
       </div>
-      <button class="legal-back-btn" onclick="closeLegal()">← Назад</button>
+      <button class="legal-back-btn" type="button" onclick="closeLegal()">← Назад</button>
+      </div>
+      <div id="legalDocumentView" hidden>
+        <h2 id="legalDocumentTitle" tabindex="-1"></h2>
+        <p class="legal-document-notice">Документ пока не опубликован. Чтобы получить информацию, свяжитесь с рестораном.</p>
+        <a class="legal-document-contact" href="tel:+79197288434">+7 (919) 728-84-34</a>
+        <button class="legal-back-btn" type="button" onclick="backToLegalList()">← К документам</button>
+      </div>
     </div>
   </div>
 
@@ -3160,7 +3170,18 @@
     });
 
     // ============ LEGAL ============
+    window.backToLegalList = function() {
+      document.getElementById('legalDocumentView').hidden=true;
+      document.getElementById('legalListView').hidden=false;
+    };
+    window.openLegalDocument = function(title) {
+      document.getElementById('legalListView').hidden=true;
+      document.getElementById('legalDocumentTitle').textContent=title;
+      document.getElementById('legalDocumentView').hidden=false;
+      document.getElementById('legalDocumentTitle').focus();
+    };
     window.openLegal = function() {
+      backToLegalList();
       document.getElementById('legalOverlay').classList.add('open');
     };
     window.closeLegal = function() {
