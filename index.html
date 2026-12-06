@@ -2630,7 +2630,7 @@
     const bookingPhoneInput = document.getElementById('bphone');
     bookingPhoneInput.addEventListener('input', (event) => {
       const currentValue = event.target.value.trim();
-      let digits = currentValue.replace(/\\D/g, '');
+      let digits = [...currentValue].filter(char => char >= '0' && char <= '9').join('');
       if (currentValue.startsWith('+7')) digits = digits.slice(1);
       else if (digits.length === 11 && /^[78]/.test(digits)) digits = digits.slice(1);
       digits = digits.slice(0, 10);
