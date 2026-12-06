@@ -1193,6 +1193,7 @@
     @media(max-width:420px) { .profile-modal { padding:24px 20px; } .profile-row { grid-template-columns:1fr; } }
     .profile-picker,.address-box { position:relative; min-width:0; }
     .address-box { flex:1; }
+    .profile-apartment { margin-top:8px; }
     .profile-control { width:100%; padding:12px; color:var(--text); background:#172a1e; border:1px solid rgba(255,255,255,.12); border-radius:12px; font:15px 'Montserrat',sans-serif; text-align:left; cursor:pointer; }
     .profile-popup,.address-suggestions { position:relative; z-index:5; background:#0d1f15; border:1px solid rgba(62,165,106,.3); border-radius:14px; padding:10px; margin-top:5px; box-shadow:0 12px 30px #0008; }
     .profile-popup[hidden],.address-suggestions[hidden] { display:none; }
@@ -2421,6 +2422,7 @@
     function addProfileAddress(value = '') {
       const row = document.createElement('div'); row.className = 'profile-address';
       const box = document.createElement('div'); box.className = 'address-box';
+      const parts = value.split(' · кв. '); value = parts[0];
       const input = document.createElement('input'); input.type='text'; input.placeholder='Улица и номер дома'; input.maxLength=250; input.value=value; input.dataset.original=value; input.setAttribute('aria-label','Адрес');
       const list = document.createElement('div'); list.className='address-suggestions'; list.hidden=true;
       const remove = document.createElement('button'); remove.type='button'; remove.className='profile-small-btn'; remove.textContent='Удалить';
@@ -2442,7 +2444,8 @@
           } catch(_) { if(seq===sequence) { list.textContent='Подсказки адресов временно недоступны'; list.hidden=false; } }
         },350);
       });
-      box.append(input,list); row.append(box,remove); document.getElementById('profileAddresses').appendChild(row);
+      const apartment=document.createElement('input'); apartment.type='text'; apartment.placeholder='Квартира (необязательно)'; apartment.maxLength=30; apartment.className='profile-apartment'; apartment.value=parts[1] || ''; apartment.setAttribute('aria-label','Квартира');
+      box.append(input,list,apartment); row.append(box,remove); document.getElementById('profileAddresses').appendChild(row);
     }
 
     const birthInput=document.getElementById('profileBirth'), birthPopup=document.getElementById('birthPopup');
@@ -2500,14 +2503,14 @@
     document.getElementById('profileAddAddress').addEventListener('click', () => addProfileAddress());
     document.getElementById('profileForm').addEventListener('submit', function(event) {
       event.preventDefault();
-      const invalid = Array.from(document.querySelectorAll('#profileAddresses input')).find(input => input.value.trim() && input.dataset.selected !== '1' && input.value !== input.dataset.original);
+      const invalid = Array.from(document.querySelectorAll('#profileAddresses .address-box > input:not(.profile-apartment)')).find(input => input.value.trim() && input.dataset.selected !== '1' && input.value !== input.dataset.original);
       if (invalid) { document.getElementById('profileMessage').textContent = 'Выберите адрес из подсказок в Орехово-Зуеве.'; invalid.focus(); return; }
       const data = {
         first: document.getElementById('profileFirst').value.trim(),
         last: document.getElementById('profileLast').value.trim(),
         birth: document.getElementById('profileBirth').value,
         gender: document.getElementById('profileGender').value,
-        addresses: Array.from(document.querySelectorAll('#profileAddresses input')).map(input => input.value.trim()).filter(Boolean)
+        addresses: Array.from(document.querySelectorAll('#profileAddresses .address-box')).map(box => { const main=box.querySelector('input:not(.profile-apartment)').value.trim(); const apt=box.querySelector('.profile-apartment').value.trim(); return main ? main + (apt ? ' · кв. ' + apt : '') : ''; }).filter(Boolean)
       };
       try {
         localStorage.setItem(profileKey(), JSON.stringify(data));
