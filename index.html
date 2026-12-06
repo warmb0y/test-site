@@ -1206,7 +1206,13 @@
     .address-edit-overlay { z-index: 510; }
     .profile-address-card { width:100%; text-align:left; border:1px solid rgba(127,217,160,.25); background:#172a1e; color:var(--text); border-radius:12px; padding:14px; cursor:pointer; font:14px 'Montserrat',sans-serif; overflow-wrap:anywhere; }
     .profile-address-card:hover { border-color:var(--green-light); }
+    .address-map { height:230px; width:100%; border-radius:14px; background:#172a1e; overflow:hidden; }
+    .address-map-caption { color:var(--muted); font:12px 'Lora'; line-height:1.5; }
+    .address-map-status { font:13px 'Lora'; color:var(--green-light); min-height:1.3em; }
+    .address-edit-overlay .profile-modal { max-height: min(94vh, 960px); }
 </style>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
 
@@ -1789,6 +1795,9 @@
       <div class="profile-form">
         <label>Улица и номер дома <input type="text" id="addressEditInput" placeholder="Начните вводить адрес" maxlength="250" autocomplete="off"></label>
         <div class="address-suggestions" id="addressEditSuggestions" hidden></div>
+        <div class="address-map-caption">Нажмите на дом на карте, чтобы выбрать ближайший адрес.</div>
+        <div id="addressMap" class="address-map" aria-label="Карта выбора адреса в Орехово-Зуеве"></div>
+        <div id="addressMapStatus" class="address-map-status" role="status"></div>
         <div class="profile-row"><label>Квартира <input type="text" id="addressEditApartment" placeholder="Необязательно" maxlength="30"></label><label>Этаж <input type="text" id="addressEditFloor" placeholder="Необязательно" maxlength="30"></label></div>
         <div class="profile-row"><label>Подъезд <input type="text" id="addressEditEntrance" placeholder="Необязательно" maxlength="30"></label><label>Домофон <input type="text" id="addressEditIntercom" placeholder="Необязательно" maxlength="30"></label></div>
         <div class="profile-message" id="addressEditMessage" role="status"></div>
@@ -2449,6 +2458,34 @@
     const addressIntercom = document.getElementById('addressEditIntercom');
     const addressSuggestions = document.getElementById('addressEditSuggestions');
     const addressMessage = document.getElementById('addressEditMessage');
+    let addressMap = null, addressMarker = null, mapRequest = 0;
+    function setAddressMarker(lat, lon) {
+      if (!addressMap || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      if (addressMarker) addressMarker.setLatLng([lat, lon]);
+      else addressMarker = L.circleMarker([lat, lon], { radius:8, color:'#fff', weight:2, fillColor:'#3ea56a', fillOpacity:1 }).addTo(addressMap);
+      addressMap.setView([lat, lon], 17);
+    }
+    function initAddressMap() {
+      const status = document.getElementById('addressMapStatus');
+      if (!window.L) { status.textContent = 'Не удалось загрузить карту. Введите адрес в поле выше.'; return; }
+      if (!addressMap) {
+        addressMap = L.map('addressMap', { scrollWheelZoom:false }).setView([55.806, 38.973], 13);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(addressMap);
+        addressMap.on('click', async event => {
+          const request = ++mapRequest; addressSequence++; clearTimeout(addressTimer); addressSuggestions.hidden = true;
+          status.textContent = 'Ищем ближайший дом…';
+          try {
+            const response = await fetch('/api/address-geolocate?lat=' + encodeURIComponent(event.latlng.lat) + '&lon=' + encodeURIComponent(event.latlng.lng));
+            const data = await response.json(); if (request !== mapRequest) return;
+            if (!response.ok || !data.address) { status.textContent = 'Дом не найден. Нажмите ближе к дому в Орехово-Зуеве или введите адрес.'; return; }
+            addressInput.value = data.address; addressSelected = true; addressSuggestions.hidden = true; addressMessage.textContent = '';
+            setAddressMarker(data.lat, data.lon);
+            status.textContent = 'Ближайший адрес: ' + data.address + '. Проверьте, что это нужный дом.';
+          } catch (_) { if (request === mapRequest) status.textContent = 'Не удалось найти адрес. Попробуйте ещё раз или введите его вручную.'; }
+        });
+      }
+      setTimeout(() => addressMap.invalidateSize(), 50);
+    }
     function renderProfileAddresses() {
       const container = document.getElementById('profileAddresses'); container.replaceChildren();
       profileAddressDraft.forEach((value, index) => {
@@ -2467,10 +2504,13 @@
       addressSuggestions.hidden = true; addressSuggestions.replaceChildren(); addressSequence++;
       document.getElementById('addressEditTitle').textContent = index === null ? 'Добавить адрес' : 'Редактировать адрес';
       document.getElementById('addressEditDelete').hidden = index === null;
-      addressOverlay.classList.add('open'); addressInput.focus();
+      addressOverlay.classList.add('open');
+      mapRequest++; document.getElementById('addressMapStatus').textContent = '';
+      if (addressMap && addressMarker) { addressMap.removeLayer(addressMarker); addressMarker = null; }
+      initAddressMap(); addressInput.focus();
     }
     function closeAddressEditor() {
-      addressOverlay.classList.remove('open'); clearTimeout(addressTimer); addressSequence++; addressSuggestions.hidden = true;
+      addressOverlay.classList.remove('open'); clearTimeout(addressTimer); addressSequence++; mapRequest++; addressSuggestions.hidden = true;
     }
     document.getElementById('addressEditClose').addEventListener('click', closeAddressEditor);
     addressOverlay.addEventListener('click', event => { if (event.target === addressOverlay) closeAddressEditor(); });
@@ -2479,7 +2519,7 @@
       renderProfileAddresses(); closeAddressEditor();
     });
     addressInput.addEventListener('input', () => {
-      addressSelected = false; clearTimeout(addressTimer); const query = addressInput.value.trim(); const seq = ++addressSequence;
+      addressSelected = false; mapRequest++; document.getElementById('addressMapStatus').textContent = ''; clearTimeout(addressTimer); const query = addressInput.value.trim(); const seq = ++addressSequence;
       addressSuggestions.replaceChildren(); addressSuggestions.hidden = true; addressMessage.textContent = '';
       if (query.length < 3) return;
       addressTimer = setTimeout(async () => {
@@ -2492,8 +2532,9 @@
           data.suggestions.forEach((item, index) => {
             const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = item;
             btn.addEventListener('click', () => {
+              mapRequest++; document.getElementById('addressMapStatus').textContent = '';
               addressInput.value = item; addressSuggestions.hidden = true;
-              if (data.houses && data.houses[index]) { addressSelected = true; }
+              if (data.houses && data.houses[index]) { addressSelected = true; const coords = data.coordinates && data.coordinates[index]; if (coords) setAddressMarker(coords[0], coords[1]); }
               else { addressSelected = false; addressInput.value = item + ', '; addressInput.focus(); addressMessage.textContent = 'Укажите номер дома и выберите его из подсказок.'; }
             });
             addressSuggestions.append(btn);
