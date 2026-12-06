@@ -1191,6 +1191,17 @@
     .profile-form .phone-submit { margin:4px 0 0; }
     .profile-message { color:#ffb0a7; font:13px 'Lora'; min-height:1em; }
     @media(max-width:420px) { .profile-modal { padding:24px 20px; } .profile-row { grid-template-columns:1fr; } }
+    .profile-picker,.address-box { position:relative; min-width:0; }
+    .address-box { flex:1; }
+    .profile-control { width:100%; padding:12px; color:var(--text); background:#172a1e; border:1px solid rgba(255,255,255,.12); border-radius:12px; font:15px 'Montserrat',sans-serif; text-align:left; cursor:pointer; }
+    .profile-popup,.address-suggestions { position:relative; z-index:5; background:#0d1f15; border:1px solid rgba(62,165,106,.3); border-radius:14px; padding:10px; margin-top:5px; box-shadow:0 12px 30px #0008; }
+    .profile-popup[hidden],.address-suggestions[hidden] { display:none; }
+    .birth-header { display:flex; gap:8px; margin-bottom:10px; }
+    .birth-header select { min-width:0; padding:8px !important; }
+    #genderPopup button,.address-suggestions button { display:block; width:100%; text-align:left; padding:10px; background:transparent; color:var(--text); border:0; border-radius:8px; cursor:pointer; font:14px 'Lora'; }
+    #genderPopup button:hover,.address-suggestions button:hover { background:#234332; }
+    .address-suggestions { max-height:200px; overflow:auto; font:13px 'Lora'; color:var(--muted); }
+    #profileAddresses { display:grid; gap:8px; }
 </style>
 </head>
 <body>
@@ -1750,16 +1761,13 @@
       <button class="phone-close" type="button" onclick="closeProfile()" aria-label="Закрыть">×</button>
       <h2 id="profileTitle">Мой профиль</h2>
       <form class="profile-form" id="profileForm">
-        <img id="profileAvatarPreview" class="profile-avatar" alt="Аватар">
-        <label>Аватар <input id="profileAvatar" type="file" accept="image/*"></label>
-        <button type="button" class="profile-small-btn" id="profileRemoveAvatar">Удалить аватар</button>
         <div class="profile-row">
           <label>Имя <input id="profileFirst" type="text" maxlength="80" autocomplete="given-name"></label>
           <label>Фамилия <input id="profileLast" type="text" maxlength="80" autocomplete="family-name"></label>
         </div>
         <div class="profile-row">
-          <label>Дата рождения <input id="profileBirth" type="date"></label>
-          <label>Пол <select id="profileGender"><option value="">Не указан</option><option value="female">Женский</option><option value="male">Мужской</option><option value="other">Другой</option><option value="undisclosed">Предпочитаю не указывать</option></select></label>
+          <div class="profile-picker"><label>Дата рождения <button class="profile-control" id="birthToggle" type="button">Выберите дату</button></label><div class="profile-popup" id="birthPopup" hidden><div class="birth-header"><select id="birthMonth" aria-label="Месяц"></select><select id="birthYear" aria-label="Год"></select></div><div class="cal-grid" id="birthGrid"></div><button class="profile-small-btn" id="birthClear" type="button">Очистить дату</button></div><input id="profileBirth" type="hidden"></div>
+          <div class="profile-picker"><label>Пол <button class="profile-control" id="genderToggle" type="button">Не указывать</button></label><div class="profile-popup" id="genderPopup" hidden><button type="button" data-gender="male">Мужской</button><button type="button" data-gender="female">Женский</button><button type="button" data-gender="">Не указывать</button></div><input id="profileGender" type="hidden"></div>
         </div>
         <label>Сохранённые адреса</label>
         <div id="profileAddresses"></div>
@@ -2409,20 +2417,67 @@
 
     // Профиль хранится на этом устройстве для подтверждённого номера.
     let profilePhone = null;
-    let profileAvatarData = '';
     function profileKey() { return 'restaurant-profile:' + profilePhone; }
-    function renderProfileAvatar() {
-      const preview = document.getElementById('profileAvatarPreview');
-      preview.classList.toggle('visible', !!profileAvatarData);
-      if (profileAvatarData) preview.src = profileAvatarData; else preview.removeAttribute('src');
-    }
     function addProfileAddress(value = '') {
       const row = document.createElement('div'); row.className = 'profile-address';
-      const input = document.createElement('input'); input.type = 'text'; input.placeholder = 'Улица, дом, квартира'; input.maxLength = 250; input.value = value; input.setAttribute('aria-label','Адрес');
-      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'profile-small-btn'; remove.textContent = 'Удалить';
-      remove.addEventListener('click', () => row.remove());
-      row.append(input, remove); document.getElementById('profileAddresses').appendChild(row);
+      const box = document.createElement('div'); box.className = 'address-box';
+      const input = document.createElement('input'); input.type='text'; input.placeholder='Улица и номер дома'; input.maxLength=250; input.value=value; input.dataset.original=value; input.setAttribute('aria-label','Адрес');
+      const list = document.createElement('div'); list.className='address-suggestions'; list.hidden=true;
+      const remove = document.createElement('button'); remove.type='button'; remove.className='profile-small-btn'; remove.textContent='Удалить';
+      remove.addEventListener('click',()=>row.remove());
+      let timer, sequence=0;
+      input.addEventListener('input',()=>{
+        input.dataset.selected=''; clearTimeout(timer); const query=input.value.trim(); const seq=++sequence;
+        list.replaceChildren(); list.hidden=true;
+        if(query.length<3) return;
+        timer=setTimeout(async()=>{
+          try {
+            const response=await fetch('/api/address-suggestions?q='+encodeURIComponent(query));
+            const data=await response.json(); if(seq!==sequence) return;
+            if(!response.ok) throw new Error();
+            list.replaceChildren();
+            if(!data.suggestions.length) { const msg=document.createElement('div'); msg.textContent='Адреса не найдены'; list.append(msg); }
+            data.suggestions.forEach(item=>{const btn=document.createElement('button'); btn.type='button'; btn.textContent=item; btn.addEventListener('click',()=>{input.value=item; input.dataset.selected='1'; list.hidden=true;}); list.append(btn);});
+            list.hidden=false;
+          } catch(_) { if(seq===sequence) { list.textContent='Подсказки адресов временно недоступны'; list.hidden=false; } }
+        },350);
+      });
+      box.append(input,list); row.append(box,remove); document.getElementById('profileAddresses').appendChild(row);
     }
+
+    const birthInput=document.getElementById('profileBirth'), birthPopup=document.getElementById('birthPopup');
+    const birthMonth=document.getElementById('birthMonth'), birthYear=document.getElementById('birthYear');
+    const monthNames=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+    monthNames.forEach((name,i)=>birthMonth.add(new Option(name,i)));
+    const nowYear=new Date().getFullYear();
+    for(let y=nowYear;y>=nowYear-120;y--) birthYear.add(new Option(y,y));
+    function birthLabel() { const v=birthInput.value; document.getElementById('birthToggle').textContent=v ? v.split('-').reverse().join('.') : 'Выберите дату'; }
+    function drawBirth() {
+      const year=Number(birthYear.value), month=Number(birthMonth.value), grid=document.getElementById('birthGrid');
+      grid.replaceChildren();
+      ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].forEach(s=>{const el=document.createElement('div');el.className='cal-weekday';el.textContent=s;grid.append(el);});
+      const offset=(new Date(year,month,1).getDay()+6)%7;
+      for(let i=0;i<offset;i++) grid.append(document.createElement('div'));
+      const today=new Date(); today.setHours(0,0,0,0);
+      for(let day=1;day<=new Date(year,month+1,0).getDate();day++){
+        const btn=document.createElement('button'); btn.type='button'; btn.className='cal-day'; btn.textContent=day;
+        const dt=new Date(year,month,day); btn.disabled=dt>today;
+        const iso=year+'-'+String(month+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+        if(birthInput.value===iso) btn.classList.add('selected');
+        btn.addEventListener('click',()=>{birthInput.value=iso;birthLabel();birthPopup.hidden=true;}); grid.append(btn);
+      }
+    }
+    document.getElementById('birthToggle').addEventListener('click',()=>{
+      birthPopup.hidden=!birthPopup.hidden; document.getElementById('genderPopup').hidden=true;
+      if(!birthPopup.hidden){const dt=birthInput.value ? new Date(birthInput.value+'T12:00:00') : new Date(2000,0,1); birthYear.value=dt.getFullYear(); birthMonth.value=dt.getMonth();drawBirth();}
+    });
+    birthMonth.addEventListener('change',drawBirth); birthYear.addEventListener('change',drawBirth);
+    document.getElementById('birthClear').addEventListener('click',()=>{birthInput.value='';birthLabel();birthPopup.hidden=true;});
+    const genderInput=document.getElementById('profileGender');
+    function genderLabel(){ document.getElementById('genderToggle').textContent=genderInput.value==='male'?'Мужской':genderInput.value==='female'?'Женский':'Не указывать'; }
+    document.getElementById('genderToggle').addEventListener('click',()=>{const p=document.getElementById('genderPopup'); p.hidden=!p.hidden;birthPopup.hidden=true;});
+    document.querySelectorAll('#genderPopup [data-gender]').forEach(btn=>btn.addEventListener('click',()=>{genderInput.value=btn.dataset.gender;genderLabel();document.getElementById('genderPopup').hidden=true;}));
+
     window.openProfile = function() {
       if (!profilePhone) { openLogin(); return; }
       let data = {};
@@ -2430,9 +2485,8 @@
       document.getElementById('profileFirst').value = data.first || '';
       document.getElementById('profileLast').value = data.last || '';
       document.getElementById('profileBirth').value = data.birth || '';
-      document.getElementById('profileGender').value = data.gender || '';
-      profileAvatarData = data.avatar || ''; renderProfileAvatar();
-      document.getElementById('profileAvatar').value = '';
+      document.getElementById('profileGender').value = ['male','female'].includes(data.gender) ? data.gender : '';
+      birthLabel(); genderLabel(); birthPopup.hidden=true; document.getElementById('genderPopup').hidden=true;
       document.getElementById('profileAddresses').replaceChildren();
       (Array.isArray(data.addresses) ? data.addresses : []).forEach(addProfileAddress);
       document.getElementById('profileMessage').textContent = '';
@@ -2444,33 +2498,21 @@
       document.body.style.overflow = '';
     };
     document.getElementById('profileAddAddress').addEventListener('click', () => addProfileAddress());
-    document.getElementById('profileRemoveAvatar').addEventListener('click', () => {
-      profileAvatarData = ''; document.getElementById('profileAvatar').value = ''; renderProfileAvatar();
-    });
-    document.getElementById('profileAvatar').addEventListener('change', function() {
-      const file = this.files[0]; if (!file) return;
-      if (!file.type.startsWith('image/') || file.size > 1024 * 1024) {
-        document.getElementById('profileMessage').textContent = 'Выберите изображение размером не больше 1 МБ.'; this.value = ''; return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => { profileAvatarData = reader.result; renderProfileAvatar(); document.getElementById('profileMessage').textContent = ''; };
-      reader.onerror = () => { document.getElementById('profileMessage').textContent = 'Не удалось прочитать изображение.'; };
-      reader.readAsDataURL(file);
-    });
     document.getElementById('profileForm').addEventListener('submit', function(event) {
       event.preventDefault();
+      const invalid = Array.from(document.querySelectorAll('#profileAddresses input')).find(input => input.value.trim() && input.dataset.selected !== '1' && input.value !== input.dataset.original);
+      if (invalid) { document.getElementById('profileMessage').textContent = 'Выберите адрес из подсказок в Орехово-Зуеве.'; invalid.focus(); return; }
       const data = {
         first: document.getElementById('profileFirst').value.trim(),
         last: document.getElementById('profileLast').value.trim(),
         birth: document.getElementById('profileBirth').value,
         gender: document.getElementById('profileGender').value,
-        avatar: profileAvatarData,
         addresses: Array.from(document.querySelectorAll('#profileAddresses input')).map(input => input.value.trim()).filter(Boolean)
       };
       try {
         localStorage.setItem(profileKey(), JSON.stringify(data));
         closeProfile(); showToast('Профиль сохранён', '✓');
-      } catch (_) { document.getElementById('profileMessage').textContent = 'Не удалось сохранить профиль. Попробуйте выбрать изображение меньшего размера.'; }
+      } catch (_) { document.getElementById('profileMessage').textContent = 'Не удалось сохранить профиль. Проверьте доступное место в браузере.'; }
     });
 
     // ============ ВХОД / ТЕЛЕФОН ============
