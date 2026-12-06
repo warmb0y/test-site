@@ -1270,6 +1270,8 @@
     .checkout-overlay { position:fixed; inset:0; z-index:800; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.8); backdrop-filter:blur(8px); }
     .checkout-overlay[hidden] { display:none; }
     .checkout-modal { position:relative; width:min(580px,100%); max-height:92vh; overflow:auto; padding:32px; border-radius:26px; border:1px solid rgba(127,217,160,.2); background:#0d1f15; color:var(--text); box-shadow:0 24px 80px #0008; }
+    .checkout-modal { scrollbar-width:none; -ms-overflow-style:none; }
+    .checkout-modal::-webkit-scrollbar { display:none; }
     .checkout-modal h2 { font:600 32px 'Cormorant Garamond',serif; padding-right:40px; margin:0 0 8px; }
     .checkout-subtitle { color:var(--muted); font:14px/1.5 'Lora',serif; margin-bottom:18px; }
     .checkout-summary { display:grid; gap:7px; padding:16px; border-radius:16px; background:rgba(255,255,255,.04); margin-bottom:18px; font:14px/1.4 'Lora',serif; }
@@ -1683,6 +1685,14 @@
           <label>Домофон <input id="checkoutIntercom" maxlength="40" placeholder="Необязательно"></label>
         </div>
         <p class="checkout-pickup" id="checkoutPickup" hidden>Самовывоз: Центральный бульвар, д. 4, 6 этаж</p>
+        <div class="profile-row">
+          <label>Количество персон <input id="checkoutPeople" type="number" inputmode="numeric" min="1" max="99" step="1" value="1" required></label>
+          <label>Способ оплаты <select id="checkoutPayment" required>
+            <option value="">Выберите способ</option>
+            <option value="cash">Наличными</option>
+            <option value="card">Картой при получении</option>
+          </select></label>
+        </div>
         <label>Комментарий к заказу <textarea id="checkoutComment" maxlength="500" placeholder="Необязательно"></textarea></label>
         <p class="checkout-error" id="checkoutError" role="alert" hidden></p>
         <button class="phone-submit" id="checkoutSubmit" type="submit">Отправить заказ</button>
@@ -3170,6 +3180,7 @@
           type:'order',fulfillment:fulfillmentMode,items:cart.map(item=>item.name+' x'+item.qty+' = '+(item.price*item.qty)+' ₽').join('\n'),subtotal,total:subtotal,
           name,phone,address:fulfillmentMode==='delivery'?address:'',floor:fulfillmentMode==='delivery'?document.getElementById('checkoutFloor').value.trim():'',
           entrance:fulfillmentMode==='delivery'?document.getElementById('checkoutEntrance').value.trim():'',intercom:fulfillmentMode==='delivery'?document.getElementById('checkoutIntercom').value.trim():'',
+          people:Number(document.getElementById('checkoutPeople').value),payment:document.getElementById('checkoutPayment').value,
           comment:document.getElementById('checkoutComment').value.trim()
         })});
         if(!res.ok) throw new Error('Order request failed');
