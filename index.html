@@ -1142,6 +1142,18 @@
     .phone-legal a { color: var(--green-light); text-decoration: underline; text-decoration-color: rgba(127, 217, 160, 0.4); text-underline-offset: 3px; transition: color 0.2s, text-decoration-color 0.2s; }
     .phone-legal a:visited { color: var(--green-light); }
     .phone-legal a:hover { color: var(--text); text-decoration-color: var(--green-light); }
+    #customTimeDropdown {
+      left: auto;
+      right: 0;
+      width: min(320px, calc(100vw - 32px));
+      max-height: min(280px, 42vh);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(127, 217, 160, 0.35) transparent;
+    }
+    #customTimeDropdown::-webkit-scrollbar { width: 5px; }
+    #customTimeDropdown::-webkit-scrollbar-thumb { background: rgba(127, 217, 160, 0.35); border-radius: 5px; }
 </style>
 </head>
 <body>
