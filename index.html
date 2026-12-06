@@ -1172,7 +1172,26 @@
       font: inherit; padding: 8px; cursor: pointer;
     }
     .phone-code-back:hover { color: var(--green-light); }
-  </style>
+  
+    .profile-overlay { position:fixed; inset:0; z-index:500; background:rgba(0,0,0,.8); backdrop-filter:blur(8px); display:none; align-items:center; justify-content:center; padding:16px; }
+    .profile-overlay.open { display:flex; }
+    .profile-modal { position:relative; background:#0d1f15; border:1px solid rgba(62,165,106,.2); border-radius:28px; padding:32px; width:100%; max-width:540px; max-height:90vh; overflow-y:auto; }
+    .profile-modal h2 { font-family:'Cormorant Garamond'; font-size:30px; margin:0 45px 20px 0; }
+    .profile-form { display:grid; gap:14px; }
+    .profile-form label { display:grid; gap:6px; font-family:'Lora'; font-size:13px; color:var(--muted); }
+    .profile-form input:not([type=file]), .profile-form select { width:100%; padding:12px; color:var(--text); background:#172a1e; border:1px solid rgba(255,255,255,.12); border-radius:12px; font:15px 'Montserrat',sans-serif; }
+    .profile-form select option { background:#172a1e; }
+    .profile-form input[type=date] { color-scheme:dark; }
+    .profile-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .profile-avatar { width:76px; height:76px; object-fit:cover; border-radius:50%; background:#1b3827; display:none; }
+    .profile-avatar.visible { display:block; }
+    .profile-address { display:flex; align-items:center; gap:8px; }
+    .profile-address input { flex:1; min-width:0; }
+    .profile-small-btn { border:1px solid rgba(127,217,160,.25); background:#172a1e; border-radius:12px; color:var(--text); padding:10px 12px; cursor:pointer; font:inherit; }
+    .profile-form .phone-submit { margin:4px 0 0; }
+    .profile-message { color:#ffb0a7; font:13px 'Lora'; min-height:1em; }
+    @media(max-width:420px) { .profile-modal { padding:24px 20px; } .profile-row { grid-template-columns:1fr; } }
+</style>
 </head>
 <body>
 
@@ -1723,6 +1742,31 @@
           <button class="phone-code-back" type="button" onclick="backToPhoneStep()">Изменить номер телефона</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div class="profile-overlay" id="profileOverlay" onclick="if(event.target === this) closeProfile()">
+    <div class="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+      <button class="phone-close" type="button" onclick="closeProfile()" aria-label="Закрыть">×</button>
+      <h2 id="profileTitle">Мой профиль</h2>
+      <form class="profile-form" id="profileForm">
+        <img id="profileAvatarPreview" class="profile-avatar" alt="Аватар">
+        <label>Аватар <input id="profileAvatar" type="file" accept="image/*"></label>
+        <button type="button" class="profile-small-btn" id="profileRemoveAvatar">Удалить аватар</button>
+        <div class="profile-row">
+          <label>Имя <input id="profileFirst" type="text" maxlength="80" autocomplete="given-name"></label>
+          <label>Фамилия <input id="profileLast" type="text" maxlength="80" autocomplete="family-name"></label>
+        </div>
+        <div class="profile-row">
+          <label>Дата рождения <input id="profileBirth" type="date"></label>
+          <label>Пол <select id="profileGender"><option value="">Не указан</option><option value="female">Женский</option><option value="male">Мужской</option><option value="other">Другой</option><option value="undisclosed">Предпочитаю не указывать</option></select></label>
+        </div>
+        <label>Сохранённые адреса</label>
+        <div id="profileAddresses"></div>
+        <button type="button" class="profile-small-btn" id="profileAddAddress">Добавить адрес</button>
+        <div class="profile-message" id="profileMessage" role="status"></div>
+        <button class="phone-submit" type="submit">Сохранить</button>
+      </form>
     </div>
   </div>
 
@@ -2362,8 +2406,76 @@
       document.getElementById('customTimeDropdown').classList.remove('open');
     };
 
+
+    // Профиль хранится на этом устройстве для подтверждённого номера.
+    let profilePhone = null;
+    let profileAvatarData = '';
+    function profileKey() { return 'restaurant-profile:' + profilePhone; }
+    function renderProfileAvatar() {
+      const preview = document.getElementById('profileAvatarPreview');
+      preview.classList.toggle('visible', !!profileAvatarData);
+      if (profileAvatarData) preview.src = profileAvatarData; else preview.removeAttribute('src');
+    }
+    function addProfileAddress(value = '') {
+      const row = document.createElement('div'); row.className = 'profile-address';
+      const input = document.createElement('input'); input.type = 'text'; input.placeholder = 'Улица, дом, квартира'; input.maxLength = 250; input.value = value; input.setAttribute('aria-label','Адрес');
+      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'profile-small-btn'; remove.textContent = 'Удалить';
+      remove.addEventListener('click', () => row.remove());
+      row.append(input, remove); document.getElementById('profileAddresses').appendChild(row);
+    }
+    window.openProfile = function() {
+      if (!profilePhone) { openLogin(); return; }
+      let data = {};
+      try { data = JSON.parse(localStorage.getItem(profileKey()) || '{}'); } catch (_) {}
+      document.getElementById('profileFirst').value = data.first || '';
+      document.getElementById('profileLast').value = data.last || '';
+      document.getElementById('profileBirth').value = data.birth || '';
+      document.getElementById('profileGender').value = data.gender || '';
+      profileAvatarData = data.avatar || ''; renderProfileAvatar();
+      document.getElementById('profileAvatar').value = '';
+      document.getElementById('profileAddresses').replaceChildren();
+      (Array.isArray(data.addresses) ? data.addresses : []).forEach(addProfileAddress);
+      document.getElementById('profileMessage').textContent = '';
+      document.getElementById('profileOverlay').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    };
+    window.closeProfile = function() {
+      document.getElementById('profileOverlay').classList.remove('open');
+      document.body.style.overflow = '';
+    };
+    document.getElementById('profileAddAddress').addEventListener('click', () => addProfileAddress());
+    document.getElementById('profileRemoveAvatar').addEventListener('click', () => {
+      profileAvatarData = ''; document.getElementById('profileAvatar').value = ''; renderProfileAvatar();
+    });
+    document.getElementById('profileAvatar').addEventListener('change', function() {
+      const file = this.files[0]; if (!file) return;
+      if (!file.type.startsWith('image/') || file.size > 1024 * 1024) {
+        document.getElementById('profileMessage').textContent = 'Выберите изображение размером не больше 1 МБ.'; this.value = ''; return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => { profileAvatarData = reader.result; renderProfileAvatar(); document.getElementById('profileMessage').textContent = ''; };
+      reader.onerror = () => { document.getElementById('profileMessage').textContent = 'Не удалось прочитать изображение.'; };
+      reader.readAsDataURL(file);
+    });
+    document.getElementById('profileForm').addEventListener('submit', function(event) {
+      event.preventDefault();
+      const data = {
+        first: document.getElementById('profileFirst').value.trim(),
+        last: document.getElementById('profileLast').value.trim(),
+        birth: document.getElementById('profileBirth').value,
+        gender: document.getElementById('profileGender').value,
+        avatar: profileAvatarData,
+        addresses: Array.from(document.querySelectorAll('#profileAddresses input')).map(input => input.value.trim()).filter(Boolean)
+      };
+      try {
+        localStorage.setItem(profileKey(), JSON.stringify(data));
+        closeProfile(); showToast('Профиль сохранён', '✓');
+      } catch (_) { document.getElementById('profileMessage').textContent = 'Не удалось сохранить профиль. Попробуйте выбрать изображение меньшего размера.'; }
+    });
+
     // ============ ВХОД / ТЕЛЕФОН ============
     window.openLogin = function() {
+      if (profilePhone) { openProfile(); return; }
       document.getElementById('loginOverlay').classList.add('open');
       document.body.style.overflow = 'hidden';
     };
@@ -2453,9 +2565,11 @@
 
         if (response.ok && data.success) {
           showToast('Номер телефона подтверждён', '✅');
+          profilePhone = window.pendingPhone;
           window.pendingPhone = null;
           window.pendingVerificationRequestId = null;
           closePhone();
+          openProfile();
         } else {
           const message = data.error === 'CODE_INVALID'
             ? 'Код неверный или устарел. Проверьте его и попробуйте ещё раз.'
