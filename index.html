@@ -1122,7 +1122,7 @@
       .time-grid { grid-template-columns: repeat(3, 1fr); }
     }
 
-    .menu-filter-row { display:flex; gap:10px; flex-wrap:wrap; margin:-18px 0 26px; }
+    .menu-filter-row { position:sticky; top:86px; z-index:90; display:flex; gap:10px; flex-wrap:wrap; margin:-18px 0 26px; padding:14px 0; background:var(--bg); }
     .menu-filter { padding:10px 18px; border:1px solid rgba(127,217,160,.2); border-radius:22px; background:rgba(255,255,255,.04); color:var(--text); cursor:pointer; font:inherit; transition:background .2s,color .2s; }
     .menu-filter.active, .menu-filter:hover { background:var(--green); color:#05170d; }
     .dish-card[hidden] { display:none !important; }
@@ -1243,6 +1243,7 @@
     .dish-detail-add { flex:1; min-width:0; width:auto; margin:0; }
     .dish-detail-modal .phone-close { z-index:2; top:18px; right:18px; }
     .dish-recs-title { font:600 24px 'Cormorant Garamond',serif; margin:0 0 12px; }
+    .dish-recs[hidden] { display:none; }
     .dish-recs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:22px; }
     .dish-rec { background:rgba(255,255,255,.035); border:1px solid rgba(127,217,160,.12); border-radius:14px; padding:8px; color:var(--text); text-align:left; font:12px/1.35 'Lora',serif; cursor:pointer; }
     .dish-rec:hover,.dish-rec:focus-visible { border-color:var(--green); background:rgba(62,165,106,.1); }
@@ -2437,7 +2438,7 @@
       fillDishImage(document.getElementById('dishDetailImage'), dish);
       const recs = document.getElementById('dishRecommendations'); recs.replaceChildren();
       const explicit = Array.isArray(dish.recommendations) ? dish.recommendations.map(id => menu.find(item => item.id === id)).filter(item => item && item.id !== dish.id) : [];
-      const related = explicit.length ? explicit : menu.filter(item => item.id !== dish.id && item.cat === dish.cat).slice(0,3);
+      const related = Array.isArray(dish.recommendations) ? explicit : menu.filter(item => item.id !== dish.id && item.cat === dish.cat).slice(0,3);
       related.slice(0,3).forEach(item => {
         const button=document.createElement('button'); button.type='button'; button.className='dish-rec';
         const img=document.createElement('span'); img.className='dish-rec-img'; fillDishImage(img,item);
@@ -2445,7 +2446,7 @@
         const price=document.createElement('span'); price.className='dish-rec-price'; price.textContent=item.price+' ₽';
         button.append(img,title,price); button.addEventListener('click',()=>openDishDetail(item.id)); recs.append(button);
       });
-      const heading=document.querySelector('.dish-recs-title'); heading.hidden=related.length===0;
+      const heading=document.querySelector('.dish-recs-title'); heading.hidden=related.length===0; recs.hidden=related.length===0;
       dishDetailOverlay.hidden=false; document.body.style.overflow='hidden'; document.getElementById('dishDetailClose').focus();
     }
     function closeDishDetail() {
