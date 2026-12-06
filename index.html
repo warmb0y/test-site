@@ -2628,20 +2628,77 @@
       toggleDropdown('customTimeDropdown', e.target);
     });
     const bookingPhoneInput = document.getElementById('bphone');
-    bookingPhoneInput.addEventListener('input', (event) => {
-      const currentValue = event.target.value.trim();
-      let digits = [...currentValue].filter(char => char >= '0' && char <= '9').join('');
-      if (currentValue.startsWith('+7')) digits = digits.slice(1);
+    function getBookingPhoneDigits(value) {
+      let digits = [...value].filter(char => char >= '0' && char <= '9').join('');
+      if (value.trim().startsWith('+7')) digits = digits.slice(1);
       else if (digits.length === 11 && /^[78]/.test(digits)) digits = digits.slice(1);
-      digits = digits.slice(0, 10);
+      return digits.slice(0, 10);
+    }
 
-      let formatted = '';
-      if (digits.length) formatted = '+7 (' + digits.slice(0, 3);
+    function formatBookingPhone(digits) {
+      if (!digits.length) return '';
+      let formatted = '+7 (' + digits.slice(0, 3);
       if (digits.length >= 3) formatted += ')';
       if (digits.length > 3) formatted += ' ' + digits.slice(3, 6);
       if (digits.length > 6) formatted += '-' + digits.slice(6, 8);
       if (digits.length > 8) formatted += '-' + digits.slice(8, 10);
-      event.target.value = formatted;
+      return formatted;
+    }
+
+    bookingPhoneInput.addEventListener('keydown', (event) => {
+      if (event.key !== 'Backspace' && event.key !== 'Delete') return;
+      const input = event.currentTarget;
+      const value = input.value;
+      const start = input.selectionStart ?? value.length;
+      const end = input.selectionEnd ?? start;
+      const digits = getBookingPhoneDigits(value);
+      const countryPrefixLength = value.trim().startsWith('+7') ? 2 : 0;
+      const localDigitsBefore = [...value.slice(0, start)].filter(char => char >= '0' && char <= '9').length - (start > countryPrefixLength ? 1 : 0);
+      let removeIndex = -1;
+
+      if (start !== end) {
+        const beforeSelection = [...value.slice(0, start)].filter(char => char >= '0' && char <= '9').length - (start > countryPrefixLength ? 1 : 0);
+        const selectedDigits = [...value.slice(start, end)].filter(char => char >= '0' && char <= '9').length;
+        if (selectedDigits) {
+          input.value = formatBookingPhone(digits.slice(0, Math.max(0, beforeSelection)) + digits.slice(beforeSelection + selectedDigits));
+          input.setSelectionRange(input.value.length, input.value.length);
+          event.preventDefault();
+          return;
+        }
+      } else if (event.key === 'Backspace') {
+        removeIndex = Math.min(digits.length - 1, localDigitsBefore - 1);
+      } else {
+        removeIndex = Math.max(0, localDigitsBefore);
+      }
+
+      if (removeIndex >= 0 && removeIndex < digits.length) {
+        const nextDigits = digits.slice(0, removeIndex) + digits.slice(removeIndex + 1);
+        input.value = formatBookingPhone(nextDigits);
+        input.setSelectionRange(input.value.length, input.value.length);
+      } else if (!digits.length) {
+        input.value = '';
+      }
+      event.preventDefault();
+    });
+
+    bookingPhoneInput.addEventListener('input', (event) => {
+      const input = event.currentTarget;
+      const value = input.value;
+      const caret = input.selectionStart ?? value.length;
+      let digitsBeforeCaret = [...value.slice(0, caret)].filter(char => char >= '0' && char <= '9').length;
+      if (value.trim().startsWith('+7') && caret >= 2) digitsBeforeCaret = Math.max(0, digitsBeforeCaret - 1);
+      const digits = getBookingPhoneDigits(value);
+      input.value = formatBookingPhone(digits);
+      let nextCaret = input.value.length;
+      if (digitsBeforeCaret < digits.length) {
+        let seen = 0;
+        nextCaret = 0;
+        while (nextCaret < input.value.length && seen < digitsBeforeCaret) {
+          if (input.value[nextCaret] >= '0' && input.value[nextCaret] <= '9') seen++;
+          nextCaret++;
+        }
+      }
+      input.setSelectionRange(nextCaret, nextCaret);
     });
     document.addEventListener('click', (e) => {
       const cal = document.getElementById('customCalendar');
