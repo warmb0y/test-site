@@ -1128,7 +1128,7 @@
     .dish-card[hidden] { display:none !important; }
     .menu-empty-state { color:var(--muted); font-size:15px; padding:24px 0; }
     .cart-minimum-note { color:var(--muted); font-size:16px; line-height:1.4; margin:0 0 12px; min-height:18px; }
-    .cookie-banner { position:fixed; right:24px; bottom:24px; z-index:350; width:min(440px,calc(100vw - 32px)); padding:20px; border:1px solid rgba(127,217,160,.25); border-radius:20px; background:rgba(8,18,12,.96); color:var(--text); box-shadow:0 16px 50px rgba(0,0,0,.5); backdrop-filter:blur(16px); }
+    .cookie-banner { position:fixed; right:24px; bottom:24px; z-index:199; width:min(440px,calc(100vw - 32px)); padding:20px; border:1px solid rgba(127,217,160,.25); border-radius:20px; background:rgba(8,18,12,.96); color:var(--text); box-shadow:0 16px 50px rgba(0,0,0,.5); backdrop-filter:blur(16px); }
     .cookie-banner[hidden] { display:none; }
     .cookie-banner p { margin:0 0 14px; color:var(--muted); font-size:14px; line-height:1.45; }
     .cookie-actions { display:flex; gap:10px; flex-wrap:wrap; }
@@ -3130,7 +3130,6 @@
       else ['checkoutAddress','checkoutFloor','checkoutEntrance','checkoutIntercom'].forEach(id=>document.getElementById(id).value='');
     });
     window.checkout = function() {
-      try {
       const total=cart.reduce((sum,item)=>sum+item.price*item.qty,0);
       if(total<MIN_ORDER){ showToast('Добавьте ещё '+(MIN_ORDER-total)+' ₽ для заказа','🛒'); return; }
       checkoutForm.reset();
@@ -3153,7 +3152,6 @@
       cart.forEach(item=>{const row=document.createElement('div'); row.className='checkout-summary-line'; const name=document.createElement('span'); name.textContent=item.name+' × '+item.qty; const price=document.createElement('span'); price.textContent=(item.price*item.qty)+' ₽'; row.append(name,price); summary.append(row);});
       const line=document.createElement('div'); line.className='checkout-summary-line checkout-summary-total'; const label=document.createElement('span'); label.textContent='Итого'; const amount=document.createElement('span'); amount.textContent=total+' ₽'; line.append(label,amount); summary.append(line);
       checkoutOverlay.hidden=false; document.body.style.overflow='hidden'; document.getElementById('checkoutName').focus();
-      } catch(error) { console.error('Checkout open:', error); checkoutOverlay.hidden=false; document.getElementById('checkoutError').textContent='Ошибка открытия формы: '+error.message; document.getElementById('checkoutError').hidden=false; }
     };
     document.getElementById('checkoutClose').addEventListener('click',closeCheckout);
     checkoutOverlay.addEventListener('click',event=>{if(event.target===checkoutOverlay)closeCheckout();});
