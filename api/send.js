@@ -36,10 +36,21 @@ export default async function handler(req, res) {
       return res.status(400).json({ ok: false, error: 'MINIMUM_ORDER_NOT_MET', minimum: 1490 });
     }
     const fulfillment = data.fulfillment === 'pickup' ? 'Самовывоз' : 'Доставка';
-    message = `🛒 *Новый заказ!*\n\n` +
-              `📦 *Способ получения:* ${fulfillment}\n` +
-              `${data.items}\n\n` +
-              `💰 *Итого:* ${data.total} ₽`;
+    const clean = value => String(value || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 500);
+    const details = [
+      data.name && 'Имя: ' + clean(data.name),
+      data.phone && 'Телефон: ' + clean(data.phone),
+      data.address && 'Адрес: ' + clean(data.address),
+      data.floor && 'Этаж: ' + clean(data.floor),
+      data.entrance && 'Подъезд: ' + clean(data.entrance),
+      data.intercom && 'Домофон: ' + clean(data.intercom),
+      data.comment && 'Комментарий: ' + clean(data.comment)
+    ].filter(Boolean);
+    message = '🛒 Новый заказ!\n\n' +
+              'Способ получения: ' + fulfillment + '\n' +
+              (details.length ? details.join('\n') + '\n\n' : '') +
+              String(data.items || '') + '\n\n' +
+              'Итого: ' + data.total + ' ₽';
   } else {
     return res.status(400).json({ ok: false, error: 'Unknown type' });
   }
@@ -48,7 +59,7 @@ export default async function handler(req, res) {
   const payload = {
     chat_id: CHAT_ID,
     text: message,
-    parse_mode: 'Markdown',
+    ...(type === 'booking' ? { parse_mode: 'Markdown' } : {}),
     message_thread_id: THREAD_ID
   };
 
