@@ -1122,7 +1122,7 @@
       .time-grid { grid-template-columns: repeat(3, 1fr); }
     }
 
-    .menu-filter-row { position:sticky; top:86px; z-index:90; display:flex; gap:10px; flex-wrap:wrap; margin:-18px 0 26px; padding:14px 0; background:var(--bg); }
+    .menu-filter-row { position:sticky; top:86px; z-index:90; display:flex; gap:10px; flex-wrap:wrap; margin:-18px 0 26px; padding:14px 0; background:linear-gradient(to bottom,transparent 0%,rgba(10,24,16,.94) 18%,rgba(10,24,16,.94) 82%,transparent 100%); }
     .menu-filter { padding:10px 18px; border:1px solid rgba(127,217,160,.2); border-radius:22px; background:rgba(255,255,255,.04); color:var(--text); cursor:pointer; font:inherit; transition:background .2s,color .2s; }
     .menu-filter.active, .menu-filter:hover { background:var(--green); color:#05170d; }
     .dish-card[hidden] { display:none !important; }
@@ -1301,6 +1301,18 @@
     .checkout-delivery { display:grid; gap:14px; }
     .checkout-pickup { color:var(--green-light); font:14px/1.5 'Lora',serif; }
     @media(max-width:600px) { .checkout-modal { padding:24px 20px; } .checkout-form .profile-row { grid-template-columns:1fr; } }
+    .orders-overlay { position:fixed; inset:0; z-index:800; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.8); backdrop-filter:blur(8px); }
+    .orders-overlay[hidden] { display:none; }
+    .orders-modal { position:relative; width:min(580px,100%); max-height:88vh; overflow:auto; padding:32px; border-radius:26px; border:1px solid rgba(127,217,160,.2); background:#0d1f15; color:var(--text); box-shadow:0 24px 80px #0008; }
+    .orders-modal h2 { font:600 32px 'Cormorant Garamond',serif; padding-right:40px; margin-bottom:8px; }
+    .orders-note,.orders-empty { color:var(--muted); font:14px/1.6 'Lora',serif; }
+    .orders-list { display:grid; gap:12px; margin-top:20px; }
+    .order-card { display:grid; gap:10px; padding:16px; border:1px solid rgba(127,217,160,.14); border-radius:16px; background:rgba(255,255,255,.035); font:14px/1.5 'Lora',serif; }
+    .order-heading,.order-total { display:flex; justify-content:space-between; gap:12px; }
+    .order-heading { color:var(--green-light); }
+    .order-items { white-space:pre-line; overflow-wrap:anywhere; color:var(--muted); }
+    .order-total { border-top:1px solid rgba(255,255,255,.08); padding-top:10px; }
+    @media(max-width:600px) { .orders-modal { padding:24px 20px; } }
 </style>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -1428,6 +1440,9 @@
           </button>
           <button class="glass pill" onclick="openBooking()">
             ЗАБРОНИРОВАТЬ СТОЛ
+          </button>
+          <button class="glass pill" onclick="openOrders()">
+            МОИ ЗАКАЗЫ
           </button>
         </div>
         <div class="hero-stats">
@@ -1673,6 +1688,15 @@
       <div class="cart-row total"><span>Итого</span><span id="cartTotal">0 ₽</span></div>
       <div class="cart-minimum-note" id="cartMinimumNote" role="status" aria-live="polite"></div>
     <button class="checkout-btn" id="checkoutBtn" onclick="checkout()" disabled>Оформить заказ</button>
+    </div>
+  </div>
+
+  <div class="orders-overlay" id="ordersOverlay" hidden>
+    <div class="orders-modal" role="dialog" aria-modal="true" aria-labelledby="ordersTitle">
+      <button class="phone-close" id="ordersClose" type="button" aria-label="Закрыть">×</button>
+      <h2 id="ordersTitle">Мои заказы</h2>
+      <p class="orders-note">Здесь сохраняются заказы, отправленные с этого устройства. Статус заказа уточняйте в ресторане.</p>
+      <div id="ordersList" class="orders-list"></div>
     </div>
   </div>
 
@@ -3144,6 +3168,41 @@
       }
     };
 
+    const ordersOverlay=document.getElementById('ordersOverlay');
+    const orderHistoryKey='restaurant-order-history-v1';
+    let ordersTrigger=null;
+    function loadOrderHistory() {
+      try { const data=JSON.parse(localStorage.getItem(orderHistoryKey)||'[]'); return Array.isArray(data)?data:[]; }
+      catch (_) { return []; }
+    }
+    function saveOrderHistory(items,total,mode) {
+      try {
+        const orders=loadOrderHistory();
+        orders.unshift({date:new Date().toISOString(),items:items.map(item=>({name:item.name,qty:item.qty,price:item.price})),total,mode});
+        localStorage.setItem(orderHistoryKey,JSON.stringify(orders.slice(0,50)));
+      } catch (_) { showToast('Заказ отправлен, но история на устройстве не сохранилась','⚠️'); }
+    }
+    window.openOrders=function() {
+      ordersTrigger=document.activeElement;
+      const list=document.getElementById('ordersList'); list.replaceChildren();
+      const orders=loadOrderHistory();
+      if(!orders.length){const empty=document.createElement('p'); empty.className='orders-empty'; empty.textContent='Пока нет сохранённых заказов. Здесь появятся новые заказы после отправки.'; list.append(empty);}
+      orders.forEach(order=>{
+        const card=document.createElement('article'); card.className='order-card';
+        const head=document.createElement('div'); head.className='order-heading';
+        const date=document.createElement('span'); const parsed=new Date(order.date); date.textContent=Number.isNaN(parsed.getTime())?'Заказ':parsed.toLocaleString('ru-RU',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+        const mode=document.createElement('span'); mode.textContent=order.mode==='pickup'?'Самовывоз':'Доставка'; head.append(date,mode);
+        const items=document.createElement('div'); items.className='order-items'; items.textContent=(Array.isArray(order.items)?order.items:[]).map(item=>item.name+' × '+item.qty).join('\n');
+        const total=document.createElement('div'); total.className='order-total'; const label=document.createElement('span'); label.textContent='Итого'; const amount=document.createElement('span'); amount.textContent=order.total+' ₽'; total.append(label,amount);
+        card.append(head,items,total); list.append(card);
+      });
+      ordersOverlay.hidden=false; document.body.style.overflow='hidden'; document.getElementById('ordersClose').focus();
+    };
+    function closeOrders(){ordersOverlay.hidden=true; document.body.style.overflow=''; if(ordersTrigger && ordersTrigger.isConnected)ordersTrigger.focus();}
+    document.getElementById('ordersClose').addEventListener('click',closeOrders);
+    ordersOverlay.addEventListener('click',event=>{if(event.target===ordersOverlay)closeOrders();});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!ordersOverlay.hidden){event.preventDefault();closeOrders();}});
+
     const checkoutOverlay = document.getElementById('checkoutOverlay');
     const checkoutForm = document.getElementById('checkoutForm');
     let checkoutAddresses = [];
@@ -3232,6 +3291,7 @@
           comment:document.getElementById('checkoutComment').value.trim()
         })});
         if(!res.ok) throw new Error('Order request failed');
+        saveOrderHistory(cart,subtotal,fulfillmentMode);
         cart=[]; updateCart(); closeCheckout(); closeCart(); showToast('✓ Заказ отправлен','🎉');
       } catch(_) {error.textContent='Не удалось отправить заказ. Попробуйте ещё раз или позвоните в ресторан.'; error.hidden=false;}
       finally {btn.disabled=false; btn.textContent='Отправить заказ';}
