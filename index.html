@@ -1278,6 +1278,18 @@
     .checkout-summary-line { display:flex; justify-content:space-between; gap:12px; }
     .checkout-summary-line span:first-child { overflow-wrap:anywhere; }
     .checkout-summary-total { padding-top:10px; margin-top:3px; border-top:1px solid rgba(255,255,255,.09); font-weight:600; color:var(--green-light); }
+    .checkout-field { display:grid; gap:6px; min-width:0; color:var(--muted); font:13px 'Lora',serif; }
+    .checkout-people { display:flex; align-items:center; justify-content:space-between; height:45px; border:1px solid rgba(255,255,255,.12); border-radius:12px; background:#172a1e; overflow:hidden; }
+    .checkout-people button { width:46px; height:100%; border:0; background:transparent; color:var(--text); font:20px 'Montserrat',sans-serif; cursor:pointer; }
+    .checkout-people button:hover,.checkout-payment-menu button:hover { background:rgba(62,165,106,.18); }
+    .checkout-people button:disabled { opacity:.35; cursor:default; }
+    .checkout-people output { color:var(--text); font:600 14px 'Montserrat',sans-serif; }
+    .checkout-payment-picker { position:relative; }
+    .checkout-payment-toggle { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-height:45px; padding:0 12px; border:1px solid rgba(255,255,255,.12); border-radius:12px; background:#172a1e; color:var(--text); text-align:left; font:14px 'Montserrat',sans-serif; cursor:pointer; }
+    .checkout-payment-toggle[aria-expanded=true] { border-color:var(--green); }
+    .checkout-payment-menu { position:absolute; z-index:5; left:0; right:0; bottom:calc(100% + 6px); padding:5px; background:#10251a; border:1px solid rgba(127,217,160,.25); border-radius:12px; box-shadow:0 10px 24px #0008; }
+    .checkout-payment-menu[hidden] { display:none; }
+    .checkout-payment-menu button { display:block; width:100%; padding:11px 9px; border:0; border-radius:8px; background:transparent; color:var(--text); text-align:left; font:13px 'Montserrat',sans-serif; cursor:pointer; }
     .checkout-form { display:grid; gap:14px; }
     .checkout-form label { display:grid; gap:6px; color:var(--muted); font:13px 'Lora',serif; }
     .checkout-form input,.checkout-form textarea,.checkout-form select { width:100%; min-width:0; padding:12px; border:1px solid rgba(255,255,255,.12); border-radius:12px; background:#172a1e; color:var(--text); font:14px 'Montserrat',sans-serif; }
@@ -1686,12 +1698,25 @@
         </div>
         <p class="checkout-pickup" id="checkoutPickup" hidden>Самовывоз: Центральный бульвар, д. 4, 6 этаж</p>
         <div class="profile-row">
-          <label>Количество персон <input id="checkoutPeople" type="number" inputmode="numeric" min="1" max="99" step="1" value="1" required></label>
-          <label>Способ оплаты <select id="checkoutPayment" required>
-            <option value="">Выберите способ</option>
-            <option value="cash">Наличными</option>
-            <option value="card">Картой при получении</option>
-          </select></label>
+          <div class="checkout-field"><span id="checkoutPeopleLabel">Количество персон</span>
+            <div class="checkout-people" role="group" aria-labelledby="checkoutPeopleLabel">
+              <button type="button" id="checkoutPeopleMinus" aria-label="Уменьшить количество персон">−</button>
+              <output id="checkoutPeopleDisplay" aria-live="polite">1</output>
+              <button type="button" id="checkoutPeoplePlus" aria-label="Увеличить количество персон">+</button>
+              <input id="checkoutPeople" type="hidden" value="1">
+            </div>
+          </div>
+          <div class="checkout-field checkout-payment-picker">
+            <span id="checkoutPaymentLabel">Способ оплаты</span>
+            <button type="button" class="checkout-payment-toggle" id="checkoutPaymentToggle" aria-labelledby="checkoutPaymentLabel checkoutPaymentText" aria-expanded="false" aria-controls="checkoutPaymentMenu">
+              <span id="checkoutPaymentText">Выберите способ</span><span aria-hidden="true">⌄</span>
+            </button>
+            <div class="checkout-payment-menu" id="checkoutPaymentMenu" hidden>
+              <button type="button" data-checkout-payment="cash">Наличными</button>
+              <button type="button" data-checkout-payment="card">Картой при получении</button>
+            </div>
+            <input id="checkoutPayment" type="hidden" value="">
+          </div>
         </div>
         <label>Комментарий к заказу <textarea id="checkoutComment" maxlength="500" placeholder="Необязательно"></textarea></label>
         <p class="checkout-error" id="checkoutError" role="alert" hidden></p>
@@ -3139,10 +3164,32 @@
       if(event.target.value!=='') applyCheckoutAddress(Number(event.target.value));
       else ['checkoutAddress','checkoutFloor','checkoutEntrance','checkoutIntercom'].forEach(id=>document.getElementById(id).value='');
     });
+    const checkoutPeople=document.getElementById('checkoutPeople');
+    const checkoutPayment=document.getElementById('checkoutPayment');
+    const checkoutPaymentToggle=document.getElementById('checkoutPaymentToggle');
+    const checkoutPaymentMenu=document.getElementById('checkoutPaymentMenu');
+    function updateCheckoutPeople(value) {
+      const count=Math.max(1,Math.min(99,value));
+      checkoutPeople.value=count;
+      document.getElementById('checkoutPeopleDisplay').textContent=count;
+      document.getElementById('checkoutPeopleMinus').disabled=count<=1;
+      document.getElementById('checkoutPeoplePlus').disabled=count>=99;
+    }
+    function closeCheckoutPayment() { checkoutPaymentMenu.hidden=true; checkoutPaymentToggle.setAttribute('aria-expanded','false'); }
+    document.getElementById('checkoutPeopleMinus').addEventListener('click',()=>updateCheckoutPeople(Number(checkoutPeople.value)-1));
+    document.getElementById('checkoutPeoplePlus').addEventListener('click',()=>updateCheckoutPeople(Number(checkoutPeople.value)+1));
+    checkoutPaymentToggle.addEventListener('click',()=>{ const opening=checkoutPaymentMenu.hidden; checkoutPaymentMenu.hidden=!opening; checkoutPaymentToggle.setAttribute('aria-expanded',String(opening)); });
+    checkoutPaymentMenu.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>{
+      checkoutPayment.value=button.dataset.checkoutPayment;
+      document.getElementById('checkoutPaymentText').textContent=button.textContent;
+      closeCheckoutPayment(); checkoutPaymentToggle.focus();
+      document.getElementById('checkoutError').hidden=true;
+    }));
+    document.addEventListener('click',event=>{if(!event.target.closest('.checkout-payment-picker'))closeCheckoutPayment();});
     window.checkout = function() {
       const total=cart.reduce((sum,item)=>sum+item.price*item.qty,0);
       if(total<MIN_ORDER){ showToast('Добавьте ещё '+(MIN_ORDER-total)+' ₽ для заказа','🛒'); return; }
-      checkoutForm.reset();
+      checkoutForm.reset(); updateCheckoutPeople(1); checkoutPayment.value=''; document.getElementById('checkoutPaymentText').textContent='Выберите способ'; closeCheckoutPayment();
       document.getElementById('checkoutError').hidden=true;
       const isDelivery=fulfillmentMode==='delivery';
       document.getElementById('checkoutMode').textContent=isDelivery ? 'Доставка по Орехово-Зуеву' : 'Самовывоз из ресторана';
@@ -3165,7 +3212,7 @@
     };
     document.getElementById('checkoutClose').addEventListener('click',closeCheckout);
     checkoutOverlay.addEventListener('click',event=>{if(event.target===checkoutOverlay)closeCheckout();});
-    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!checkoutOverlay.hidden){event.preventDefault();closeCheckout();}});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!checkoutOverlay.hidden){event.preventDefault();if(!checkoutPaymentMenu.hidden){closeCheckoutPayment(); checkoutPaymentToggle.focus();}else closeCheckout();}});
     checkoutForm.addEventListener('submit',async event=>{
       event.preventDefault();
       const error=document.getElementById('checkoutError'); error.hidden=true;
@@ -3173,6 +3220,7 @@
       const digits=phone.replace(/\D/g,''); const address=document.getElementById('checkoutAddress').value.trim();
       const subtotal=cart.reduce((sum,item)=>sum+item.price*item.qty,0);
       if(!name || digits.length<10 || digits.length>15 || (fulfillmentMode==='delivery' && !address)){error.textContent='Проверьте имя, номер телефона и адрес доставки.'; error.hidden=false; return;}
+      if(!checkoutPayment.value){error.textContent='Выберите способ оплаты.'; error.hidden=false; checkoutPaymentToggle.focus(); return;}
       if(subtotal<MIN_ORDER){error.textContent='Минимальная сумма заказа — '+MIN_ORDER+' ₽.'; error.hidden=false; return;}
       const btn=document.getElementById('checkoutSubmit'); btn.disabled=true; btn.textContent='Отправка…';
       try {
