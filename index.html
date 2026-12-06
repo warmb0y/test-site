@@ -1223,6 +1223,25 @@
     .fulfillment-switch button.active { background:var(--green); color:#07150c; }
     .fulfillment-info { color:var(--muted); font:13px 'Lora'; line-height:1.5; margin:8px 0; }
     .ymap-pin { width:20px; height:20px; background:#3ea56a; border:3px solid white; border-radius:50%; transform:translate(-50%,-50%); box-shadow:0 2px 8px #0009; }
+    .dish-card,.dish-row { cursor:pointer; }
+    .dish-card:focus-visible,.dish-row:focus-visible { outline:2px solid var(--green-light); outline-offset:3px; }
+    .dish-detail-overlay { position:fixed; inset:0; z-index:700; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.8); backdrop-filter:blur(8px); }
+    .dish-detail-overlay[hidden] { display:none; }
+    .dish-detail-modal { position:relative; width:min(760px,100%); max-height:90vh; overflow-y:auto; background:#0d1f15; border:1px solid rgba(62,165,106,.25); border-radius:28px; padding:28px; color:var(--text); }
+    .dish-detail-main { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+    .dish-detail-image { background:linear-gradient(135deg,#123322,#08160e); aspect-ratio:4/3; border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:70px; overflow:hidden; }
+    .dish-detail-image img { width:100%; height:100%; object-fit:cover; }
+    .dish-detail-info h2 { font:600 30px 'Cormorant Garamond',serif; padding-right:32px; margin-bottom:12px; }
+    .dish-detail-desc,.dish-detail-weight { font:14px/1.6 'Lora',serif; color:var(--muted); margin:0 0 14px; }
+    .dish-detail-price { font:600 20px 'Lora',serif; margin:18px 0; }
+    .dish-detail-add { width:100%; margin:0; }
+    .dish-recs-title { font:600 22px 'Cormorant Garamond',serif; margin:24px 0 12px; }
+    .dish-recs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+    .dish-rec { background:rgba(255,255,255,.04); border:1px solid rgba(62,165,106,.18); border-radius:14px; padding:10px; color:var(--text); text-align:left; font:14px 'Lora',serif; cursor:pointer; }
+    .dish-rec .dish-rec-img { height:90px; border-radius:10px; background:#123322; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:38px; margin-bottom:8px; }
+    .dish-rec-img img { width:100%; height:100%; object-fit:cover; }
+    .dish-rec-price { display:block; margin-top:6px; color:var(--green-light); }
+    @media(max-width:600px) { .dish-detail-modal { padding:20px; } .dish-detail-main { grid-template-columns:1fr; gap:16px; } .dish-detail-image { max-height:230px; } .dish-recs { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 </style>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -1595,6 +1614,24 @@
       <div class="cart-row total"><span>Итого</span><span id="cartTotal">0 ₽</span></div>
       <div class="cart-minimum-note" id="cartMinimumNote" role="status" aria-live="polite"></div>
     <button class="checkout-btn" id="checkoutBtn" onclick="checkout()" disabled>Оформить заказ</button>
+    </div>
+  </div>
+
+  <div class="dish-detail-overlay" id="dishDetailOverlay" hidden>
+    <div class="dish-detail-modal" role="dialog" aria-modal="true" aria-labelledby="dishDetailTitle">
+      <button class="phone-close" type="button" id="dishDetailClose" aria-label="Закрыть">×</button>
+      <div class="dish-detail-main">
+        <div class="dish-detail-image" id="dishDetailImage"></div>
+        <div class="dish-detail-info">
+          <h2 id="dishDetailTitle"></h2>
+          <p class="dish-detail-desc" id="dishDetailDescription"></p>
+          <p class="dish-detail-weight" id="dishDetailWeight"></p>
+          <div class="dish-detail-price" id="dishDetailPrice"></div>
+          <button type="button" class="phone-submit dish-detail-add" id="dishDetailAdd">Добавить в корзину</button>
+        </div>
+      </div>
+      <h3 class="dish-recs-title">Вам также может понравиться</h3>
+      <div class="dish-recs" id="dishRecommendations"></div>
     </div>
   </div>
 
@@ -2019,7 +2056,7 @@
     const menuGrid = document.getElementById('menuGrid');
     if (menuGrid) {
       menuGrid.innerHTML = menu.map((dish, i) => `
-        <div class="dish-card" data-tag="${dish.tag || ''}" data-cat="${dish.cat || ''}" style="animation-delay:${0.05 + i * 0.05}s">
+        <div class="dish-card" role="button" tabindex="0" data-dish-id="${dish.id}" aria-label="Подробнее: ${dish.name}" data-tag="${dish.tag || ''}" data-cat="${dish.cat || ''}" style="animation-delay:${0.05 + i * 0.05}s">
           ${dish.tag ? `<span class="dish-tag ${dish.tag}">${tagLabel(dish.tag)}</span>` : ''}
           <div class="dish-img">${dish.image ? `<img src="${dish.image}" alt="${dish.name}" loading="lazy">` : (dish.emoji || '🍽')}</div>
           <div>
@@ -2320,7 +2357,7 @@
       }
 
       list.innerHTML = items.map((dish, i) => `
-        <div class="dish-row" style="animation-delay:${i * 0.05}s">
+        <div class="dish-row" role="button" tabindex="0" data-dish-id="${dish.id}" aria-label="Подробнее: ${dish.name}" style="animation-delay:${i * 0.05}s">
           <div class="dish-row-img">${dish.image ? `<img src="${dish.image}" alt="${dish.name}" loading="lazy">` : (dish.emoji || '🍽')}</div>
           <div class="dish-row-info">
             <div class="dish-row-name">${dish.name}</div>
@@ -2340,6 +2377,53 @@
       btn.classList.add('active');
     };
     renderMobileMenu();
+
+    // Подробности блюда и другие блюда из той же категории.
+    const dishDetailOverlay = document.getElementById('dishDetailOverlay');
+    let activeDishId = null, dishDetailTrigger = null, previousBodyOverflow = '';
+    function fillDishImage(container, dish) {
+      container.replaceChildren();
+      if (dish.image) {
+        const image = document.createElement('img'); image.src = dish.image; image.alt = dish.name;
+        image.onerror = () => { container.textContent = dish.emoji || '🍽'; };
+        container.append(image);
+      } else container.textContent = dish.emoji || '🍽';
+    }
+    function openDishDetail(id, trigger) {
+      const dish = menu.find(item => item.id === id); if (!dish) return;
+      if (dishDetailOverlay.hidden) { dishDetailTrigger = trigger || document.activeElement; previousBodyOverflow = document.body.style.overflow; }
+      activeDishId = id;
+      document.getElementById('dishDetailTitle').textContent = dish.name;
+      document.getElementById('dishDetailDescription').textContent = dish.fullDescription || dish.desc || 'Описание уточняется';
+      document.getElementById('dishDetailWeight').textContent = dish.weight ? 'Вес: ' + dish.weight : 'Вес уточняется';
+      document.getElementById('dishDetailPrice').textContent = dish.price + ' ₽';
+      fillDishImage(document.getElementById('dishDetailImage'), dish);
+      const recs = document.getElementById('dishRecommendations'); recs.replaceChildren();
+      const explicit = Array.isArray(dish.recommendations) ? dish.recommendations.map(id => menu.find(item => item.id === id)).filter(item => item && item.id !== dish.id) : [];
+      const related = explicit.length ? explicit : menu.filter(item => item.id !== dish.id && item.cat === dish.cat).slice(0,3);
+      related.slice(0,3).forEach(item => {
+        const button=document.createElement('button'); button.type='button'; button.className='dish-rec';
+        const img=document.createElement('span'); img.className='dish-rec-img'; fillDishImage(img,item);
+        const title=document.createElement('span'); title.textContent=item.name;
+        const price=document.createElement('span'); price.className='dish-rec-price'; price.textContent=item.price+' ₽';
+        button.append(img,title,price); button.addEventListener('click',()=>openDishDetail(item.id)); recs.append(button);
+      });
+      const heading=document.querySelector('.dish-recs-title'); heading.hidden=related.length===0;
+      dishDetailOverlay.hidden=false; document.body.style.overflow='hidden'; document.getElementById('dishDetailClose').focus();
+    }
+    function closeDishDetail() {
+      dishDetailOverlay.hidden=true; document.body.style.overflow=previousBodyOverflow;
+      if (dishDetailTrigger && dishDetailTrigger.isConnected) dishDetailTrigger.focus();
+    }
+    document.getElementById('dishDetailClose').addEventListener('click',closeDishDetail);
+    dishDetailOverlay.addEventListener('click',event=>{if(event.target===dishDetailOverlay)closeDishDetail();});
+    document.getElementById('dishDetailAdd').addEventListener('click',()=>{if(activeDishId!==null) addToCart(activeDishId);});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!dishDetailOverlay.hidden){event.preventDefault();closeDishDetail();}});
+    ['menuGrid','mobileMenuList'].forEach(id=>{
+      const grid=document.getElementById(id); if(!grid)return;
+      grid.addEventListener('click',event=>{if(event.target.closest('button'))return; const card=event.target.closest('[data-dish-id]'); if(card)openDishDetail(Number(card.dataset.dishId),card);});
+      grid.addEventListener('keydown',event=>{if(event.target.matches('[data-dish-id]') && (event.key==='Enter'||event.key===' ')){event.preventDefault();openDishDetail(Number(event.target.dataset.dishId),event.target);}});
+    });
 
     // ============ CART LOGIC ============
     window.addToCart = function(id) {
