@@ -3075,13 +3075,35 @@
         document.body.style.overflow = '';
       }
     };
+    const phoneCodeCooldowns = new Map();
+    const resendButton = document.getElementById('phoneCodeResend');
+    let phoneCodeTimer;
+    let sendingPhoneCode = false;
+    let verifyingPhoneCode = false;
+
+    function updatePhoneCodeResend() {
+      const deadline = phoneCodeCooldowns.get(window.pendingPhone) || 0;
+      const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      resendButton.disabled = seconds > 0 || sendingPhoneCode || verifyingPhoneCode;
+      resendButton.textContent = seconds > 0
+        ? 'Отправить код повторно (' + seconds + ' с)'
+        : sendingPhoneCode ? 'Отправляем...' : 'Отправить код повторно';
+      if (seconds === 0) clearInterval(phoneCodeTimer);
+    }
+
     window.submitPhone = async function(resend = false) {
       const input = document.getElementById('phoneInput');
       const val = input ? input.value.replace(/\D/g, '') : '';
       if (val.length !== 10) return;
       const phoneNumber = '+7' + val;
       const btn = document.getElementById(resend ? 'phoneCodeResend' : 'phoneSubmit');
-      if (btn.disabled) return;
+      if (btn.disabled || sendingPhoneCode || verifyingPhoneCode) return;
+      const deadline = phoneCodeCooldowns.get(phoneNumber) || 0;
+      if (deadline > Date.now()) {
+        showToast('Повторная отправка через ' + Math.ceil((deadline - Date.now()) / 1000) + ' с.', '⏳');
+        return;
+      }
+      sendingPhoneCode = true;
       const codeInput = document.getElementById('phoneCodeInput');
       const verify = document.getElementById('phoneCodeSubmit');
       if (resend) { codeInput.disabled = true; verify.disabled = true; }
@@ -3100,6 +3122,10 @@
           verify.disabled = true;
           codeInput.disabled = false;
           window.pendingPhone = phoneNumber;
+          phoneCodeCooldowns.set(phoneNumber, Date.now() + 60000);
+          clearInterval(phoneCodeTimer);
+          phoneCodeTimer = setInterval(updatePhoneCodeResend, 250);
+          updatePhoneCodeResend();
           window.pendingVerificationRequestId = data.request_id;
           document.getElementById('phoneEntryStep').hidden = true;
           document.getElementById('phoneCodeStep').classList.add('open');
@@ -3117,21 +3143,25 @@
       } finally {
         codeInput.disabled = false;
         verify.disabled = codeInput.value.length !== 6;
-        btn.disabled = false;
-        btn.textContent = resend ? 'Отправить код повторно' : 'Получить код';
+        sendingPhoneCode = false;
+        if (!resend) {
+          btn.disabled = false;
+          btn.textContent = 'Получить код';
+        }
+        updatePhoneCodeResend();
       }
     };
 
     window.submitVerificationCode = async function() {
       const input = document.getElementById('phoneCodeInput');
       const code = input ? input.value.replace(/\D/g, '').slice(0, 6) : '';
-      if (code.length !== 6 || !window.pendingVerificationRequestId) return;
+      if (code.length !== 6 || !window.pendingVerificationRequestId || verifyingPhoneCode || sendingPhoneCode) return;
 
       const btn = document.getElementById('phoneCodeSubmit');
       const feedback = document.getElementById('phoneCodeFeedback');
       if (btn) { btn.disabled = true; btn.textContent = 'Проверяем...'; }
-      const resendButton = document.getElementById('phoneCodeResend');
-      resendButton.disabled = true;
+      verifyingPhoneCode = true;
+      updatePhoneCodeResend();
       if (feedback) feedback.textContent = '';
 
       try {
@@ -3161,7 +3191,8 @@
         console.error(err);
         if (feedback) feedback.textContent = 'Ошибка соединения. Попробуйте ещё раз.';
       } finally {
-        resendButton.disabled = false;
+        verifyingPhoneCode = false;
+        updatePhoneCodeResend();
         if (btn) { btn.disabled = !input || input.value.length !== 6; btn.textContent = 'Проверить код'; }
       }
     };
