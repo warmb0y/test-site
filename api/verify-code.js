@@ -17,6 +17,7 @@ export default async function handler(req, res) {
   try {
     const response = await fetch('https://gatewayapi.telegram.org/checkVerificationStatus', {
       method: 'POST',
+      signal: AbortSignal.timeout(8000),
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`
@@ -26,7 +27,7 @@ export default async function handler(req, res) {
     const data = await response.json();
 
     if (!data.ok) {
-      console.error('Gateway verification error:', data.error);
+      console.warn('Telegram Gateway refused the request');
       return res.status(400).json({ error: data.error || 'GATEWAY_ERROR' });
     }
 

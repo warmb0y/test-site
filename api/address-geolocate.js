@@ -7,6 +7,7 @@ export default async function handler(req, res) {
   try {
     const response = await fetch('https://suggestions.dadata.ru/suggestions/api/4_1/rs/geolocate/address', {
       method: 'POST',
+      signal: AbortSignal.timeout(8000),
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', Authorization: `Token ${token}` },
       body: JSON.stringify({ lat, lon, radius_meters: 50, count: 10 })
     });

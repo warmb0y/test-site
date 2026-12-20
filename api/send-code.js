@@ -4,8 +4,8 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
   
-  const { phone } = req.body;
-  if (!phone) {
+  const { phone } = req.body || {};
+  if (typeof phone !== 'string' || phone.length > 40) {
     return res.status(400).json({ error: 'Phone is required' });
   }
 
@@ -39,6 +39,7 @@ export default async function handler(req, res) {
     // 3. Отправляем запрос в Telegram Gateway
     const response = await fetch('https://gatewayapi.telegram.org/sendVerificationMessage', {
       method: 'POST',
+      signal: AbortSignal.timeout(8000),
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`
@@ -54,7 +55,7 @@ export default async function handler(req, res) {
     
     // Если Telegram вернул ошибку, логируем и отдаем клиенту
     if (!data.ok) {
-      console.error('Gateway API error:', data.error);
+      console.warn('Telegram Gateway refused the request');
       return res.status(400).json({ error: data.error || 'Gateway error' });
     }
 
