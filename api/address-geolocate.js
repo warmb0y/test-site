@@ -1,6 +1,7 @@
 export default async function handler(req, res) {
-  if (req.method !== 'GET') return res.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
-  const lat = Number(req.query.lat), lon = Number(req.query.lon);
+  if (!['GET','POST'].includes(req.method)) return res.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
+  const coordinates = req.method === 'POST' ? req.body : req.query;
+  const lat = Number(coordinates?.lat), lon = Number(coordinates?.lon);
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < 55.65 || lat > 55.95 || lon < 38.8 || lon > 39.2) return res.status(400).json({ error: 'OUTSIDE_AREA' });
   const token = process.env.DADATA_API_KEY;
   if (!token) return res.status(503).json({ error: 'ADDRESS_SERVICE_NOT_CONFIGURED' });

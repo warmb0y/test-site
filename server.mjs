@@ -15,16 +15,60 @@ const dir = resolve(process.env.DATA_DIR || resolve(root, 'data'));
 mkdirSync(resolve(dir, 'uploads'), {recursive:true, mode:0o700});
 const db = new DatabaseSync(resolve(dir,'site.sqlite'));
 db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS content (id INTEGER PRIMARY KEY, version INTEGER NOT NULL, json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, type TEXT NOT NULL, created TEXT NOT NULL, payload TEXT NOT NULL, notified INTEGER DEFAULT 0);');
+db.exec('CREATE TABLE IF NOT EXISTS submissions (id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL);');
+const production = process.env.NODE_ENV === 'production';
+const legalFields = ['operator','registration','address','email','contract','terms','privacy','processing'];
+const documentTitles = {contract:'Договор с рестораном',terms:'Пользовательское соглашение',privacy:'Политика обработки персональных данных',processing:'Условия обработки персональных данных'};
+const legalReady = data => legalFields.every(key => typeof data.legal?.[key] === 'string' && data.legal[key].trim());
+const ordersReady = data => legalReady(data) && data.menu.every(dish => dish.nutritionVerified === true);
 const seed = JSON.parse(readFileSync(resolve(root,'content.json'),'utf8'));
 db.prepare('INSERT OR IGNORE INTO content VALUES (1,1,?)').run(JSON.stringify(seed));
 const snapshot = () => {
   const {version,json} = db.prepare('SELECT version,json FROM content WHERE id=1').get();
   return {version,...JSON.parse(json)};
 };
+function publicSnapshot() {
+  const data = snapshot();
+  return {
+    ...data,
+    production,
+    bookingReady: !production || Boolean(legalReady(data)),
+    checkoutReady: !production || ordersReady(data),
+    loginReady: !production || Boolean(legalReady(data) && process.env.ENABLE_TELEGRAM_LOGIN === '1' && process.env.TELEGRAM_GATEWAY_TOKEN),
+    menu: production ? data.menu.map(dish => {
+      if (dish.nutritionVerified === true) return dish;
+      const {grams, nutrition, ...publicDish} = dish;
+      return publicDish;
+    }) : data.menu
+  };
+}
+const siteTemplate = readFileSync(resolve(root,'index.html'),'utf8');
+const adminStyle = readFileSync(resolve(root,'admin.html'),'utf8').match(/<style>([\s\S]*?)<\/style>/)[1];
+const adminStyleHash = createHash('sha256').update(adminStyle.replace(/\r\n?/g,'\n')).digest('base64');
+function serveHome(req,res) {
+  const data = JSON.stringify(publicSnapshot()).replace(/</g,'\\u003c');
+  const page = siteTemplate.replace('<!-- SITE_CONTENT -->', () => data);
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','Content-Length':Buffer.byteLength(page)});
+  res.end(req.method === 'HEAD' ? undefined : page);
+}
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+function serveLegal(req,res) {
+  const {legal={}}=snapshot();
+  const sections=Object.entries(documentTitles).map(([id,title]) =>
+    `<section id="${id}"><h2>${title}</h2><p>${escapeHtml(legal[id] || 'Документ пока не опубликован.')}</p></section>`).join('');
+  const fields={operator:'Исполнитель',registration:'Регистрационные сведения',address:'Адрес',email:'Электронная почта'};
+  const operator=Object.entries(fields).filter(([id])=>legal[id]).map(([id,label])=>
+    `<dt>${label}</dt><dd>${escapeHtml(legal[id])}</dd>`).join('');
+  const page=`<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Документы и реквизиты · Эль Крыша</title><link rel="stylesheet" href="/legal.css"></head><body><main><a href="/">← На главную</a><h1>Документы и реквизиты</h1>${operator ? `<dl>${operator}</dl>` : ''}<nav aria-label="Документы">${Object.entries(documentTitles).map(([id,title])=>`<a href="#${id}">${title}</a>`).join('')}</nav>${sections}</main></body></html>`;
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','Content-Length':Buffer.byteLength(page)});
+  res.end(req.method==='HEAD' ? undefined : page);
+}
 const mime = {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.jfif':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.webm':'video/webm','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
 const media = value => typeof value==='string' && /^\/?(?:public\/(?:images|video)\/|uploads\/)[a-z0-9 ._/-]+\.(?:png|jpe?g|jfif|webp|mp4|webm)$/i.test(value) && !value.includes('..');
 function validContent(data) {
   return media(data.hero) && /\.(mp4|webm)$/i.test(data.hero)
+    && (data.legal === undefined || data.legal && legalFields.every(key =>
+      typeof data.legal[key] === 'string' && data.legal[key].length <= 12000))
     && Array.isArray(data.menu) && data.menu.length > 0 && data.menu.length <= 300
     && new Set(data.menu.map(d=>d?.id)).size===data.menu.length
     && data.menu.every(d=>d && Number.isSafeInteger(d.id) && d.id>0 && typeof d.name==='string' && d.name.trim().length>0 && d.name.length<=150
@@ -33,6 +77,7 @@ function validContent(data) {
       && (!d.image || media(d.image) && !/\.(mp4|webm)$/i.test(d.image))
       && Number.isInteger(d.grams) && d.grams>0 && d.grams<=10000
       && Array.isArray(d.nutrition) && d.nutrition.length===4 && d.nutrition.every(n=>Number.isFinite(n) && n>=0 && n<=1000)
+      && (d.nutritionVerified === undefined || typeof d.nutritionVerified === 'boolean')
       && (d.emoji===undefined || typeof d.emoji==='string' && /^[^<>&"']{0,16}$/u.test(d.emoji))
       && (d.tag===null || d.tag===undefined || ['hit','new'].includes(d.tag))
       && (d.recommendations===undefined || Array.isArray(d.recommendations) && d.recommendations.every(Number.isSafeInteger)))
@@ -104,11 +149,18 @@ const clean=(value,max=120)=>typeof value==='string'?value.trim().slice(0,max):'
 async function acceptRequest(req,res) {
   const data=await readJson(req);
   if(!data || !['order','booking'].includes(data.type)) return json(res,400,{error:'INVALID_REQUEST'});
+  const id=data.requestId ?? randomUUID();
+  if(typeof id!=='string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)) return json(res,400,{error:'INVALID_REQUEST_ID'});
+  const fingerprint=hash(JSON.stringify(data)).toString('hex');
+  const previous=db.prepare('SELECT fingerprint FROM submissions WHERE id=?').get(id);
+  if(previous) return previous.fingerprint===fingerprint ? json(res,200,{ok:true,id}) : json(res,409,{error:'REQUEST_ID_REUSED'});
+  const current=snapshot();
+  if(production && !(data.type==='order' ? ordersReady(current) : legalReady(current))) return json(res,503,{error:'REQUESTS_UNAVAILABLE'});
   const name=clean(data.name),phone=clean(data.phone,30),type=data.type;
   if(!name || !/^(?:7|8)?\d{10}$/.test(phone.replace(/\D/g,''))) return json(res,400,{error:'INVALID_CONTACT'});
   const record={name,phone};
   if(type==='order') {
-    const catalog=new Map(snapshot().menu.map(d=>[d.id,d]));
+    const catalog=new Map(current.menu.map(d=>[d.id,d]));
     if(!Array.isArray(data.lines)||!data.lines.length||data.lines.length>80||new Set(data.lines.map(line=>line?.id)).size!==data.lines.length||
       data.lines.some(line=>!catalog.has(line?.id)||!Number.isInteger(line.qty)||line.qty<1||line.qty>99)) return json(res,400,{error:'INVALID_ITEMS'});
     record.lines=data.lines.map(({id,qty})=>({id,qty,name:catalog.get(id).name,price:catalog.get(id).price}));
@@ -134,8 +186,16 @@ async function acceptRequest(req,res) {
       !/^(?:1[2-9]|2[0-3]):(?:00|30)$/.test(record.time)||!Number.isInteger(record.guests)||record.guests<1||record.guests>100)
       return json(res,400,{error:'INVALID_BOOKING'});
   }
-  const id=randomUUID();
-  db.prepare('INSERT INTO requests(id,type,created,payload) VALUES(?,?,?,?)').run(id,type,new Date().toISOString(),JSON.stringify(record));
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare('INSERT INTO submissions VALUES(?,?)').run(id,fingerprint);
+    db.prepare('INSERT INTO requests(id,type,created,payload) VALUES(?,?,?,?)').run(id,type,new Date().toISOString(),JSON.stringify(record));
+    db.exec('COMMIT');
+  } catch(error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+  json(res,201,{ok:true,id});
   if(process.env.TG_BOT_TOKEN && process.env.TG_CHAT_ID) {
     const message = type==='order'
       ? ['Новый заказ '+id, name, phone, record.fulfillment==='delivery'?'Доставка: '+record.address:'Самовывоз',
@@ -147,12 +207,11 @@ async function acceptRequest(req,res) {
     try {
       const response=await fetch('https://api.telegram.org/bot'+process.env.TG_BOT_TOKEN+'/sendMessage',{
         method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(6000),
-        body:JSON.stringify({chat_id:process.env.TG_CHAT_ID,text:message.slice(0,4000),...(thread?{message_thread_id:Number(thread)}:{})})
+        body:JSON.stringify({chat_id:process.env.TG_CHAT_ID,text:process.env.TG_INCLUDE_REQUEST_DETAILS==='1' && !production ? message.slice(0,4000) : (type==='order'?'Новый заказ ':'Новая заявка на бронь ')+id+'. Подробности в панели управления.',...(thread?{message_thread_id:Number(thread)}:{})})
       });
       if(response.ok && (await response.json()).ok) db.prepare('UPDATE requests SET notified=1 WHERE id=?').run(id);
     } catch { console.warn('Telegram notification failed for request',id); }
   }
-  return json(res,201,{ok:true,id});
 }
 const oldApi={'/api/send-code':sendCode,'/api/verify-code':verifyCode,'/api/check-code':verifyCode,'/api/address-suggestions':suggest,'/api/address-geolocate':locate,'/api/map-config':mapConfig};
 const uploadTypes={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','video/mp4':'.mp4','video/webm':'.webm'};
@@ -163,21 +222,26 @@ function validUpload(bytes,type) {
   if(type==='video/mp4') return bytes.toString('ascii',4,8)==='ftyp';
   return bytes.subarray(0,4).toString('hex')==='1a45dfa3';
 }
-http.createServer(async(req,res)=>{
+http.createServer({requestTimeout:30000,headersTimeout:10000},async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options','DENY');
+  res.setHeader('Content-Security-Policy',"base-uri 'self'; object-src 'none'; frame-ancestors 'none'");
+  res.setHeader('Permissions-Policy','camera=(), microphone=()');
   try {
     const url=new URL(req.url,'http://localhost'),path=decodeURIComponent(url.pathname),method=req.method;
     if(path==='/api/health'&&method==='GET') return json(res,200,{ok:true});
-    if(path==='/api/content'&&method==='GET') return json(res,200,snapshot());
+    if(path==='/api/content'&&method==='GET') return json(res,200,publicSnapshot());
     if(path.startsWith('/api/admin/')) {
       if(!rate(req,'admin',60)) return json(res,429,{error:'TOO_MANY_REQUESTS'});
       if(!isAdmin(req)) return json(res,401,{error:'LOGIN_REQUIRED'});
+      if(path==='/api/admin/content'&&method==='GET') return json(res,200,snapshot());
       if(path==='/api/admin/requests'&&method==='GET') return json(res,200,db.prepare('SELECT * FROM requests ORDER BY created DESC LIMIT 100').all().map(row=>({...row,payload:JSON.parse(row.payload)})));
       if(path==='/api/admin/content'&&method==='PUT'){
         const data=await readJson(req,512000);
         if(!data || !validContent(data))return json(res,400,{error:'INVALID_CONTENT'});
-        const result=db.prepare('UPDATE content SET version=version+1,json=? WHERE id=1 AND version=?').run(JSON.stringify({hero:data.hero,menu:data.menu,events:data.events}),Number(data.version)||0);
+        const legal=data.legal && Object.fromEntries(legalFields.map(key=>[key,data.legal[key].trim()]));
+        const result=db.prepare('UPDATE content SET version=version+1,json=? WHERE id=1 AND version=?').run(JSON.stringify({hero:data.hero,menu:data.menu,events:data.events,legal}),Number(data.version)||0);
         return result.changes?json(res,200,snapshot()):json(res,409,{error:'STALE_CONTENT'});
       }
       if(path==='/api/admin/upload'&&method==='POST'){
@@ -196,6 +260,7 @@ http.createServer(async(req,res)=>{
       return await acceptRequest(req,res);
     }
     if(Object.hasOwn(oldApi,path)){
+      if(production && ['/api/send-code','/api/verify-code','/api/check-code'].includes(path) && !publicSnapshot().loginReady) return json(res,503,{error:'LOGIN_UNAVAILABLE'});
       if(!rate(req,path,path==='/api/send-code'?3:30))return json(res,429,{error:'TOO_MANY_REQUESTS'});
       req.query=Object.fromEntries(url.searchParams);
       if(method==='POST')req.body=await readJson(req);
@@ -203,8 +268,14 @@ http.createServer(async(req,res)=>{
       return await oldApi[path](req,res);
     }
     if(!['GET','HEAD'].includes(method))return json(res,405,{error:'METHOD_NOT_ALLOWED'});
-    if(path==='/')return serve(req,res,resolve(root,'index.html'));
-    if(path==='/admin'||path==='/admin/')return serve(req,res,resolve(root,'admin.html'));
+    if(path==='/')return serveHome(req,res);
+    if(path==='/legal')return serveLegal(req,res);
+    if(path==='/legal.css')return serve(req,res,resolve(root,'legal.css'));
+    if(path==='/admin'||path==='/admin/'){
+      res.setHeader('Cache-Control','no-store');
+      res.setHeader('Content-Security-Policy',`default-src 'none'; script-src 'self'; style-src 'sha256-${adminStyleHash}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`);
+      return serve(req,res,resolve(root,'admin.html'));
+    }
     if(path==='/admin.js')return serve(req,res,resolve(root,'admin.js'));
     if(/^\/uploads\/[a-f0-9-]{36}\.(?:png|jpg|webp|mp4|webm)$/.test(path))return serve(req,res,resolve(dir,path.slice(1)));
     if(media(path)&&path.startsWith('/public/'))return serve(req,res,resolve(root,path.slice(1)));

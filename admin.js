@@ -49,8 +49,14 @@ function details(label) {
   summary.textContent=label;item.append(summary);return item;
 }
 const images='image/jpeg,image/png,image/webp',videos='video/mp4,video/webm';
+const legalLabels={operator:'Наименование исполнителя',registration:'Регистрационные сведения',address:'Юридический адрес',email:'Электронная почта',contract:'Договор с рестораном',terms:'Пользовательское соглашение',privacy:'Политика обработки персональных данных',processing:'Условия обработки персональных данных'};
 function render() {
-  get('hero').replaceChildren();get('stories').replaceChildren();get('dishes').replaceChildren();
+  get('hero').replaceChildren();get('stories').replaceChildren();get('dishes').replaceChildren();get('legal').replaceChildren();
+  state.legal ||= {};
+  Object.entries(legalLabels).forEach(([key,label],index)=>{
+    state.legal[key] ??= '';
+    field(get('legal'),label,state.legal,key,index<4?'text':'textarea');
+  });
   media(get('hero'),'Фоновое видео',state,'hero',videos);
   for(const [index,story] of state.events.entries()) {
     const box=details(story.title||'Новая сторис');
@@ -80,8 +86,19 @@ function render() {
     media(box,'Фото блюда',dish,'image',images);
     const grid=document.createElement('div');grid.className='grid';box.append(grid);
     field(grid,'Цена, ₽',dish,'price','number');
-    field(grid,'Вес порции, г',dish,'grams','number');
-    ['Калории','Белки','Жиры','Углеводы'].forEach((label,i)=>field(grid,label+' на 100 г',dish.nutrition,i,'number'));
+    const nutritionFields=[field(grid,'Вес порции, г',dish,'grams','number'),
+      ...['Калории','Белки','Жиры','Углеводы'].map((label,i)=>field(grid,label+' на 100 г',dish.nutrition,i,'number'))];
+    const label=document.createElement('label');
+    const reviewed=document.createElement('input');
+    reviewed.type='checkbox';
+    reviewed.checked=dish.nutritionVerified===true;
+    reviewed.addEventListener('change',()=>{dish.nutritionVerified=reviewed.checked;});
+    label.append(reviewed,'Вес и КБЖУ сверены с техкартой');
+    box.append(label);
+    for (const input of nutritionFields) input.addEventListener('input',()=>{
+      reviewed.checked=false;
+      dish.nutritionVerified=false;
+    });
     get('dishes').append(box);
   }
 }
@@ -89,15 +106,12 @@ get('login').addEventListener('submit',async event=>{
   event.preventDefault();
   token=get('token').value;
   try {
-    await api('/api/admin/requests');
-    const response=await fetch('/api/content',{cache:'no-store'});
-    if(!response.ok)throw new Error();
-    state=await response.json();
+    state=await api('/api/admin/content');
     get('token').value='';get('login').hidden=true;get('editor').hidden=false;render();status('');
   } catch {token='';status('Вход не выполнен. Проверь ключ доступа и подключение.');}
 });
 get('logout').addEventListener('click',()=>{
-  token='';state=null;['hero','stories','dishes','requestList'].forEach(id=>get(id).replaceChildren());
+  token='';state=null;['hero','stories','dishes','legal','requestList'].forEach(id=>get(id).replaceChildren());
   get('editor').hidden=true;get('login').hidden=false;status('');
 });
 get('save').addEventListener('click',async ()=>{

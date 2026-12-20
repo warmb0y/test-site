@@ -1274,8 +1274,8 @@
     .dish-rec-controls button { width:32px; height:32px; border:0; border-radius:50%; background:transparent; color:var(--text); font-size:18px; cursor:pointer; }
     .dish-rec-controls button:hover { background:rgba(62,165,106,.2); }
     .dish-rec-controls output { font:600 13px 'Montserrat',sans-serif; }
-    .dish-rec .dish-rec-img { height:76px; border-radius:9px; background:#123322; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:32px; margin-bottom:8px; }
-    .dish-rec-img img { width:100%; height:100%; object-fit:cover; }
+    .dish-rec .dish-rec-img { position:relative; height:76px; border-radius:9px; background:#123322; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:32px; margin-bottom:8px; }
+    .dish-rec-img img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
     .dish-rec-price { display:block; margin-top:6px; color:var(--green-light); }
     @media(max-width:700px) {
       .dish-detail-overlay { padding:12px; }
@@ -1356,9 +1356,17 @@
     .menu-grid .dish-card { display:flex; flex-direction:column; }
     .menu-grid .dish-bottom { margin-top:auto; }
     .menu-grid .dish-desc { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+    .menu-grid .dish-name { line-height:1.23; text-wrap:pretty; }
+    .menu-grid .dish-desc { -webkit-line-clamp:2; }
+    .menu-grid .dish-price, .dish-detail-price { font-variant-numeric:tabular-nums; }
+    .dish-placeholder { display:block; width:clamp(24px, 30%, 132px); aspect-ratio:1; border-radius:50%; border:1px solid #aa9b64; background:radial-gradient(circle, #152e21 52%, #8f8051 53%, #192e21 54%, #1c3527 69%, #9a8b5a 70%); opacity:.7; }
+    .hero h1, .hero-mobile h1, .dish-detail-info h2 { text-wrap:balance; }
+    :where(button, a, input, select, textarea, summary):focus-visible { outline:2px solid #9de3b1; outline-offset:3px; }
+    .legal-modal { max-height:calc(100dvh - 32px); overflow:auto; }
+    .legal-document-text { white-space:pre-wrap; overflow-wrap:anywhere; color:var(--text); line-height:1.65; }
+    .legal-footer { font:inherit; color:inherit; text-decoration:underline; text-underline-offset:.2em; }
+    .form-legal { color:var(--muted); font:14px/1.5 'Lora',serif; }
 </style>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
 
@@ -1465,7 +1473,7 @@
 
   <div class="desktop-only">
     <section class="hero-desktop" id="hero">
-      <video autoplay muted loop playsinline src="public/video/hero.MP4"></video>
+      <video autoplay muted loop playsinline aria-hidden="true"></video>
       <div class="hero-content">
         <div class="hero-badge" id="desktopStatusBadge" onclick="openSchedule('delivery')">
           <span class="status-dot"></span>
@@ -1608,7 +1616,7 @@
       </div>
       <div class="footer-bottom">
         <span>© 2026 Эль Крыша. Все права защищены.</span>
-        <span>Сделано с душой и любовью к еде</span>
+        <a class="legal-footer" href="/legal">Юридические документы и реквизиты</a>
       </div>
     </footer>
   </div>
@@ -1616,7 +1624,7 @@
   <!-- ================= MOBILE ================= -->
   <div class="mobile-only">
     <div class="hero-mobile" id="heroMobile">
-      <video autoplay muted loop playsinline src="public/video/hero.MP4"></video>
+      <video autoplay muted loop playsinline aria-hidden="true"></video>
       <div class="hero-mobile-top">
         <button class="glass circle" aria-label="Меню" onclick="openSideMenu()">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -1705,7 +1713,7 @@
             <span class="footer-mobile-contact-address">ул. Центральный б-р. д. 4, 6 этаж · 12:00–00:00</span>
           </div>
         </div>
-        <div class="footer-mobile-copy">© 2026 Эль Крыша. Все права защищены.</div>
+        <div class="footer-mobile-copy">© 2026 Эль Крыша. Все права защищены. <a class="legal-footer" href="/legal">Документы и реквизиты</a></div>
       </div>
     </footer>
 
@@ -1793,6 +1801,7 @@
         </div>
         <label>Комментарий к заказу <textarea id="checkoutComment" maxlength="500" placeholder="Необязательно"></textarea></label>
         <p class="checkout-error" id="checkoutError" role="alert" hidden></p>
+        <p class="form-legal"><a class="legal-footer" href="/legal#contract">Условия заказа</a> · <a class="legal-footer" href="/legal#privacy">Политика обработки данных</a></p>
         <button class="phone-submit" id="checkoutSubmit" type="submit">Отправить заказ</button>
       </form>
     </div>
@@ -1807,7 +1816,7 @@
           <h2 id="dishDetailTitle"></h2>
           <details class="dish-nutrition" id="dishNutrition" hidden>
             <summary class="dish-detail-weight" id="dishDetailWeight"></summary>
-            <p>Оценка по похожим блюдам. Фактические значения зависят от рецепта кухни.</p>
+            <p id="dishNutritionNote">Оценка по похожим блюдам. Фактические значения зависят от рецепта кухни.</p>
             <table><thead><tr><th scope="col">Показатель</th><th scope="col">100 г</th><th scope="col">Порция</th></tr></thead><tbody id="dishNutritionRows"></tbody></table>
           </details>
           <p class="dish-detail-desc" id="dishDetailDescription"></p>
@@ -1939,6 +1948,7 @@
             <button type="button" class="guests-btn" id="guestPlus">+</button>
           </div>
         </div>
+        <p class="form-legal"><a class="legal-footer" href="/legal#privacy">Политика обработки данных</a></p>
         <button type="submit" class="booking-submit">Забронировать</button>
       </form>
     </div>
@@ -1968,7 +1978,7 @@
         </svg>
       </button>
       <h2>Войти в профиль</h2>
-      <p>Бонусы, История заказов и быстрое оформление</p>
+      <p>Сохранённые адреса и быстрое оформление</p>
       <button class="login-btn" onclick="openPhone()">Войти по номеру телефона</button>
       <div class="login-legal">
         <a href="#" onclick="event.preventDefault(); openLegal()">Юридические документы</a>
@@ -1994,7 +2004,7 @@
         </div>
         <button class="phone-submit" id="phoneSubmit" onclick="submitPhone()" disabled>Получить код</button>
         <div class="phone-legal">
-          Продолжая, вы соглашаетесь с <a href="#" onclick="event.preventDefault(); openLegal()">юридическими документами</a>
+          <a href="#" onclick="event.preventDefault(); openLegal()">Условия входа и обработка данных</a>
         </div>
       </div>
       <div class="phone-code-panel" id="phoneCodeStep" aria-live="polite">
@@ -2075,8 +2085,8 @@
       </div>
       <div id="legalDocumentView" hidden>
         <h2 id="legalDocumentTitle" tabindex="-1"></h2>
-        <p class="legal-document-notice">Документ пока не опубликован. Чтобы получить информацию, свяжитесь с рестораном.</p>
-        <a class="legal-document-contact" href="tel:+79197288434">+7 (919) 728-84-34</a>
+        <p class="legal-document-text" id="legalDocumentText"></p>
+        <a class="legal-document-contact" href="/legal">Все документы и реквизиты</a>
         <button class="legal-back-btn" type="button" onclick="backToLegalList()">← К документам</button>
       </div>
     </div>
@@ -2088,21 +2098,14 @@
     <span id="toastText">Добавлено в корзину</span>
   </div>
 
-  <aside class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Настройки cookie" hidden>
-    <p>Мы используем cookie и локальное хранилище, чтобы сайт и корзина работали корректно. Выберите, разрешить ли необязательные cookie.</p>
-    <div class="cookie-actions">
-      <button type="button" id="acceptCookies">Принять</button>
-      <button type="button" id="rejectCookies">Отклонить</button>
-    </div>
-  </aside>
-
+  <script type="application/json" id="siteContent"><!-- SITE_CONTENT --></script>
   <script type="module">
     // ============ МЕНЮ ============
     function escapeMenuText(value) {
       return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
     }
-    const contentResponse = await fetch('/api/content', {signal: AbortSignal.timeout(6000)}).catch(() => null);
-    const content = contentResponse?.ok ? await contentResponse.json().catch(() => null) : null;
+    let content = null;
+    try { content = JSON.parse(document.getElementById('siteContent').textContent); } catch {}
     const menu = content?.menu || [{"id":1,"name":"Сет Роллов Темпура (Жаренные)","desc":"Эби темпура, Унаги темпура, Сяки темпура, Горячий вулкан (32 штуки)","price":1720,"emoji":"🍰","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":960,"nutrition":[245,9,11,28]},{"id":2,"name":"Сет Запечённых роллов","desc":"Запечённый с креветкой, Запечённый с лососем, Запечённый с угрём, Запечённая калифорния (32 штуки)","price":2540,"emoji":"🍰","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":960,"nutrition":[210,8,8,26]},{"id":3,"name":"Сет Холодных роллов","desc":"Филадельфия, Ролл с тигровой креветкой, Калифорния, Маки с лососем, Маки с огурцом (40 штук)","price":2220,"emoji":"🍰","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":1100,"nutrition":[210,8,8,26]},{"id":4,"name":"Филадельфия","desc":"Творожный сыр, огурец, лосось","price":750,"image":"/public/images/dishes/filka.jfif","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":285,"nutrition":[194,8.35,7.39,22.83]},{"id":5,"name":"Эль Крыша","desc":"Тигровая креветка в темпуре, творожный сыр, огурец, опаленный лосось, спайси соус, унаги соус, икра тобико, лепестки зелёного лука","price":780,"image":"/public/images/dishes/elkrisharoll.jfif","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":250,"nutrition":[210,8,8,26]},{"id":6,"name":"Ролл с тигровой креветкой","desc":"Снежный краб, огурец, тигровая креветка, спайси соуса","price":690,"emoji":"🍰","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":250,"nutrition":[210,8,8,26]},{"id":7,"name":"Цезарь ролл","desc":"Курица, помидор, белый кунжут, лист айсберга, соус цезарь, сыр пармезан, крутоны из чиабатты","price":420,"emoji":"🍰","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":250,"nutrition":[210,8,8,26]},{"id":8,"name":"Калифорния","desc":"Снежный краб, огурец, красная икра тобико","price":460,"emoji":"🍰","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":250,"nutrition":[210,8,8,26]},{"id":9,"name":"Маки Лосось","desc":"Рис, нори, лосось","price":380,"emoji":"🍰","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":125,"nutrition":[210,8,8,26]},{"id":10,"name":"Маки Огурец","desc":"Рис, нори, огурец","price":270,"emoji":"🍰","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":125,"nutrition":[210,8,8,26]},{"id":11,"name":"Запечённый ролл с лососем","desc":"Творожный сыр, огурец, лосось, белый кужнут, яки соус, соус унаги","price":740,"image":"/public/images/dishes/zaplos.jfif","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":250,"nutrition":[210,8,8,26]},{"id":12,"name":"Запечённый ролл с креветкой","desc":"Творожный сыр, огурец, креветка, красаня икра тобико, яки соус, соус унаги","price":740,"emoji":"🍰","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":250,"nutrition":[210,8,8,26]},{"id":13,"name":"Запечённый ролл с угрём","desc":"Творожный сыр, огурец, угорь, чёрный кужнут, яки соус, соус унаги","price":620,"emoji":"🍰","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":250,"nutrition":[210,8,8,26]},{"id":14,"name":"Сяки Темпура","desc":"Творожный сыр, огурец, лосось, кляр, соус унаги, кунжут","price":560,"emoji":"🍰","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":250,"nutrition":[245,9,11,28]},{"id":15,"name":"Эби Темпура","desc":"Творожный сыр, огурец, креветка, кляр, соус унаги, кунжут","price":510,"emoji":"🍰","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":250,"nutrition":[245,9,11,28]},{"id":16,"name":"Унаги Темпура","desc":"Творожный сыр, огурец, угорь, кляр, соус унаги, кунжут","price":570,"emoji":"🍰","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":250,"nutrition":[245,9,11,28]},{"id":17,"name":"Горячий вулкан","desc":"Курица, творожный сыр, помидор, кляр, спайси соус, соус унаги, кунжут","price":360,"emoji":"🍰","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":250,"nutrition":[245,9,11,28]},{"id":18,"name":"Горячий сырный","desc":"Курица, творожный сыр, помидор, кляр, сырный соус, соус унаги, кунжут","price":380,"emoji":"🍰","tag":null,"cat":"roll","recommendations":[73,74,75],"grams":250,"nutrition":[245,9,11,28]},{"id":19,"name":"Салат из сладких томатов","desc":"Подается с соусом из битых помидор, красным луком и  жареным хлебом","price":550,"emoji":"🍰","tag":"hit","cat":"salad","grams":220,"nutrition":[155,8,11,6]},{"id":20,"name":"Греческий","desc":"из свежих овощей, маслин и сыра фета и маринованным красным луком заправлен фирменным соусом на основе оливкового масла","price":520,"image":"/public/images/dishes/grech.jfif","tag":null,"cat":"salad","grams":220,"nutrition":[155,8,11,6]},{"id":21,"name":"С хрустящим филе цыпленка в соусе карри","desc":" нежное филе в хрустящей панировке с пикантным соусом карри, листьями салата, слайсами огурца, киноа, редиской и лаймовой заправкой","price":680,"emoji":"🍋","tag":"hit","cat":"salad","grams":220,"nutrition":[155,8,11,6]},{"id":22,"name":"Салат с нежной говядиной","desc":" обжаренная говяжья вырезка, черри, огурец, микс салат, гренки, кунжут, маринованный красный лук, с соусом табаджан","price":780,"emoji":"🍋","tag":null,"cat":"salad","grams":220,"nutrition":[155,8,11,6]},{"id":23,"name":"Салат с жаренным камамбером и пармой","desc":"листья салата, ягодный соус, камамбер, парма, грушевый конфитюр","price":850,"image":"/public/images/dishes/salkamparm.jfif","tag":null,"cat":"salad","grams":220,"nutrition":[155,8,11,6]},{"id":24,"name":"Цезарь с курицей","desc":"микс салат, куриное филе, пармезан, черри, крутоны, заправлен соусом Цезарь","price":620,"image":"/public/images/dishes/tzerkur.jfif","tag":null,"cat":"salad","grams":220,"nutrition":[155,8,11,6]},{"id":25,"name":"Цезарь с тигровыми креветками","desc":"микс салат, тигровые креветки, пармезан, черри, крутоны, заправлен соусом Цезарь","price":730,"image":"/public/images/dishes/tzerkrev.jfif","tag":null,"cat":"salad","grams":220,"nutrition":[155,8,11,6]},{"id":26,"name":"С креветками и авокадо","desc":" микс салат, тигровые креветки, киноа, томаты черри, сегменты апельсина, авокадо, заправка на  основе цитрусово-чили заправки","price":660,"image":"/public/images/dishes/krevavc.jfif","tag":null,"cat":"salad","grams":220,"nutrition":[155,8,11,6]},{"id":27,"name":"Фирменный Эль-Крыша","desc":"микс салат, обжаренные охотничьи колбаски, мини картофель, маринованный красный лук, корнишоны, горчично-медовая заправка","price":540,"image":"/public/images/dishes/elkrishasal.jfif","tag":null,"cat":"salad","grams":220,"nutrition":[155,8,11,6]},{"id":28,"name":"С Ростбифом","desc":" ростбиф из говядины в  соусе медово-горчичном, картофель, болгарский перец, маринованный красный лук, черри, микс салат с ореховой заправкой","price":750,"emoji":"🍋","tag":null,"cat":"salad","grams":220,"nutrition":[155,8,11,6]},{"id":29,"name":"Сельдь атлантическая с картофелем","desc":" филе сельди, молодой картофель, крымский лук, хлебные тосты","price":510,"image":"/public/images/dishes/seld.jfif","tag":null,"cat":"cold","grams":190,"nutrition":[235,14,17,7]},{"id":30,"name":"Итальянская тарелка","desc":"фуэт, карпаччо из куриной грудки, пармезан, чеддер, горгонзола, камамбер, чечил, кедровые орешки, подается с гриссини","price":1040,"image":"/public/images/dishes/itl.jfif","tag":null,"cat":"cold","grams":190,"nutrition":[235,14,17,7]},{"id":31,"name":"Трио сет","desc":"буженина, куриная грудка, ростбиф, листья романо, карамелизированные томаты, крутоны, соус цезарь, пармезан ","price":860,"image":"/public/images/dishes/trio.jfif","tag":null,"cat":"cold","grams":190,"nutrition":[235,14,17,7]},{"id":32,"name":"Рыбное ассорти","desc":"слабосолёная сёмга, тунец, масляная рыба, оливки, маслины, лимон","price":920,"image":"/public/images/dishes/fishass.jfif","tag":null,"cat":"cold","grams":190,"nutrition":[235,14,17,7]},{"id":33,"name":"Сет брускетт","desc":"брускетты с творожным сыром , лососем, ростбифом, томатами, пармезаном и кедровыми  орехами","price":1020,"image":"/public/images/dishes/brusket.jfif","tag":"hit","cat":"cold","grams":190,"nutrition":[235,14,17,7]},{"id":34,"name":"Ассорти из сала","desc":"подается с зеленым луком, бородинским хлебом и чесноком","price":560,"emoji":"🍋","tag":null,"cat":"cold","grams":190,"nutrition":[235,14,17,7]},{"id":35,"name":"Чесночные гренки","desc":"гренки из чёрного хлеба со сметанно-чесночным соусом","price":350,"emoji":"🍋","tag":null,"cat":"hot","grams":230,"nutrition":[255,13,16,15]},{"id":36,"name":"Хрустящие камамбер","desc":"жаренный сыр камамбер, брусничный соус, апельсиновая цедра","price":600,"image":"/public/images/dishes/kam.jfif","tag":null,"cat":"hot","grams":230,"nutrition":[255,13,16,15]},{"id":37,"name":"Пивное ассорти","desc":"куриные крылья Баффало, свиные рёбра, картофель по-деревенски, хрустящие палочки моцареллы, чечил, чесночные гренки, овощная сальса и сметанно-чесночный соус","price":990,"image":"/public/images/dishes/beerass.jfif","tag":null,"cat":"hot","grams":230,"nutrition":[255,13,16,15]},{"id":38,"name":"Куриный хворост","desc":"обжаренное куриное филе в панировке, картофель фри, соус тар-тар","price":470,"image":"/public/images/dishes/hvor.jfif","tag":null,"cat":"hot","grams":230,"nutrition":[255,13,16,15]},{"id":39,"name":"Жаренный сулугуни","desc":"с томатами, луком и базиликом, подается с соусом из томатов и жареным хлебом.","price":640,"emoji":"🍋","tag":null,"cat":"hot","grams":230,"nutrition":[255,13,16,15]},{"id":40,"name":"Тигровые креветки","desc":"c соусом том-ям/ васаби (на выбор)","price":730,"emoji":"🍋","tag":null,"cat":"hot","grams":230,"nutrition":[255,13,16,15]},{"id":41,"name":"Борщ от Петровны","desc":"приготовленный по-старинному рецепту ее бабушки, подается со смальцем из сала и чеснока, сметаной, зеленым луком и гренками","price":620,"image":"/public/images/dishes/borsh.jfif","tag":null,"cat":"soup","grams":350,"nutrition":[78,4,4,7]},{"id":42,"name":"Классический суп Том-ям","desc":"Подаётся с рисом","price":720,"image":"/public/images/dishes/tomyam.jfif","tag":null,"cat":"soup","grams":350,"nutrition":[78,4,4,7]},{"id":43,"name":"Сырный крем-суп с креветками","desc":"","price":620,"emoji":"🍋","tag":null,"cat":"soup","grams":350,"nutrition":[78,4,4,7]},{"id":44,"name":"Гороховый суп с копчёностями","desc":"Подаётся с гриссини и беконом","price":520,"emoji":"🍋","tag":null,"cat":"soup","grams":350,"nutrition":[78,4,4,7]},{"id":45,"name":"Куриный бульон с яйцом и лапшой","desc":"Сервируется с крутонами","price":400,"image":"/public/images/dishes/kursoup.jfif","tag":null,"cat":"soup","grams":350,"nutrition":[78,4,4,7]},{"id":46,"name":"Солянка мясная","desc":"Сервируется сметаной и подаётся с чёрной булочкой","price":520,"image":"/public/images/dishes/solyanka.jfif","tag":null,"cat":"soup","grams":350,"nutrition":[78,4,4,7]},{"id":47,"name":"Спагетти карбонара","desc":"Бекон,лук,чеснок,сливки,сыр пармезан,сырое яйцо ,сыр пармезан","price":620,"emoji":"🍋","tag":null,"cat":"pasta","grams":320,"nutrition":[195,9,10,17]},{"id":48,"name":"Феттучини с томлёной говядиной","desc":"Лук репчатый, чеснок, сливочное масло, пармезан","price":780,"emoji":"🍋","tag":null,"cat":"pasta","grams":320,"nutrition":[195,9,10,17]},{"id":49,"name":"Футтучини с креветками, черри и страчателлой","desc":"","price":730,"emoji":"🍋","tag":null,"cat":"pasta","grams":320,"nutrition":[195,9,10,17]},{"id":50,"name":"Феттучини с лососем и брокколи в сливочном соусе","desc":"","price":790,"emoji":"🍋","tag":null,"cat":"pasta","grams":320,"nutrition":[195,9,10,17]},{"id":51,"name":"Говяжья вырезка с перечным соусом","desc":"говяжья вырезка, розмарин, соус перечный","price":1400,"image":"/public/images/dishes/steak.jfif","tag":null,"cat":"main","grams":310,"nutrition":[198,17,12,6]},{"id":52,"name":"Свинина по-Пармски","desc":"свиной стейк, мини картофель, грибной соус","price":890,"image":"/public/images/dishes/svinparm.jfif","tag":null,"cat":"main","grams":310,"nutrition":[198,17,12,6]},{"id":53,"name":"Филе судака","desc":"соус из каперсов и ароматных трав, подается с пюре","price":820,"emoji":"🍋","tag":"hit","cat":"main","grams":310,"nutrition":[198,17,12,6]},{"id":54,"name":"Томлёный оковалок в соусе демиглас с пюре","desc":"","price":820,"image":"/public/images/dishes/okvl.jfif","tag":null,"cat":"main","grams":310,"nutrition":[198,17,12,6]},{"id":55,"name":"Бефстроганов","desc":"с вешенками фри и  картофельным пюре и солеными огурчиками","price":840,"image":"/public/images/dishes/beaf.jfif","tag":null,"cat":"main","grams":310,"nutrition":[198,17,12,6]},{"id":56,"name":"Свиные рёбра с картофелем по-деревенски и овощной сальсой","desc":" свиные рёбра, картофель по-деревенски, соус сальса","price":920,"emoji":"🍋","tag":null,"cat":"main","grams":310,"nutrition":[198,17,12,6]},{"id":57,"name":"Свинина в беконе с грибным жульеном и битыми огурцами","desc":"свиная вырезка, бекон, соус жульен из шампиньонов, островатые битые огурцы","price":860,"image":"/public/images/dishes/svinbek.jfif","tag":"hit","cat":"main","grams":310,"nutrition":[198,17,12,6]},{"id":58,"name":"Куриная грудка гриль с овощным салатом и соусом дзадзики","desc":"нежное куриное филе, листья салата, перец болгарский, красный лук, томаты черри, соус дзадзики","price":820,"image":"/public/images/dishes/kurgr.jfif","tag":null,"cat":"main","grams":310,"nutrition":[198,17,12,6]},{"id":59,"name":"Лосось глазированный соусом глейс на гриле","desc":"с брокколи и соусом из шпината","price":1400,"image":"/public/images/dishes/los.jfif","tag":null,"cat":"main","grams":310,"nutrition":[198,17,12,6]},{"id":60,"name":"Куриный шашлычок","desc":"подается с соусом из запеченных овощей и чиабаттой","price":750,"emoji":"🍋","tag":null,"cat":"main","grams":310,"nutrition":[198,17,12,6]},{"id":61,"name":"Скоблянка из судака и семги","desc":"в кукурузном креме","price":920,"emoji":"🍋","tag":null,"cat":"main","grams":310,"nutrition":[198,17,12,6]},{"id":62,"name":"Картофельное пюре","desc":"","price":260,"image":"/public/images/dishes/pure.jfif","tag":null,"cat":"garnish","grams":160,"nutrition":[128,3,4,20]},{"id":63,"name":"Картофель фри","desc":"","price":260,"image":"/public/images/dishes/free.jfif","tag":null,"cat":"garnish","grams":160,"nutrition":[310,3.5,15,41]},{"id":64,"name":"Картофель по-деревенски","desc":"","price":260,"image":"/public/images/dishes/der.jfif","tag":null,"cat":"garnish","grams":160,"nutrition":[128,3,4,20]},{"id":65,"name":"Овощи гриль","desc":"цукини, красный лук, перец болгарский, шампиньоны","price":510,"emoji":"🍋","tag":null,"cat":"garnish","grams":160,"nutrition":[128,3,4,20]},{"id":66,"name":"Молодой картофель обжаренный с луком, вешенками и шампиньонами","desc":"","price":500,"image":"/public/images/dishes/molkart.jfif","tag":null,"cat":"garnish","grams":160,"nutrition":[128,3,4,20]},{"id":67,"name":"Картофельные драники","desc":"С соусом из шампиньонов","price":500,"emoji":"🍋","tag":null,"cat":"garnish","grams":160,"nutrition":[128,3,4,20]},{"id":68,"name":"Тирамису","desc":"","price":500,"image":"/public/images/dishes/tirm.jfif","tag":null,"cat":"dop","recommendations":[],"grams":20,"nutrition":[70,2,1,13]},{"id":69,"name":"Чизкейк","desc":"","price":490,"image":"/public/images/dishes/cheas.jfif","tag":null,"cat":"dop","recommendations":[],"grams":20,"nutrition":[70,2,1,13]},{"id":70,"name":"Меренга","desc":"","price":500,"image":"/public/images/dishes/mereng.jfif","tag":null,"cat":"dop","recommendations":[],"grams":20,"nutrition":[70,2,1,13]},{"id":71,"name":"Яблочный штрудель","desc":"","price":470,"image":"/public/images/dishes/schtrl.jfif","tag":null,"cat":"dop","recommendations":[],"grams":20,"nutrition":[70,2,1,13]},{"id":72,"name":"Шарлотка с запечённными яблоками","desc":"","price":430,"emoji":"🍋","tag":null,"cat":"dop","recommendations":[],"grams":20,"nutrition":[70,2,1,13]},{"id":73,"name":"Васаби","desc":"Кто любит по-острее","price":20,"emoji":"🍋","tag":null,"cat":"dop","recommendations":[],"grams":20,"nutrition":[70,2,1,13]},{"id":74,"name":"Имбирь","desc":"Кому не хватает","price":20,"emoji":"🍋","tag":null,"cat":"dop","recommendations":[],"grams":20,"nutrition":[70,2,1,13]},{"id":75,"name":"Соевый соус","desc":"Для большего наслаждения","price":20,"emoji":"🍋","tag":null,"cat":"dop","recommendations":[],"grams":20,"nutrition":[70,2,1,13]}];
 
     const categories = [
@@ -2134,11 +2137,29 @@
 
     // ============ СОБЫТИЯ (STORIES) ============
     const events = content?.events || [{"id":1,"tag":"Танцевальный вечер","title":"DJ INNOXI","desc":"Погрузитесь в атмосферу тёплого вечера.","date":"2026-10-29","time":"20:00 – 02:00","emoji":"🎷","media":[{"type":"video","src":"public/video/DJ INNOXI.MP4","poster":"public/video/DJ INNOXI.jpg"}]},{"id":2,"tag":"Танцевальный вечер","title":"DJ MISHA GODA","desc":"Узнайте секреты сочетания вкусов.","date":"2026-10-31","time":"20:00 – 02:00","emoji":"🍷","media":[{"type":"video","src":"public/video/misha.MP4","poster":"public/video/misha.jpg"}]},{"id":3,"tag":"18,19,26 ДЕКАБРЯ","title":"НОВЫЙ ГОД","desc":"Отличный повод собраться с друзьями.","date":"2026-12-18","time":"20:00 – 02:00","emoji":"🥂","media":[{"type":"image","src":"public/images/NG.jpg"}]},{"id":4,"tag":"ПО БУДНЯМ","title":"-20% МЕНЮ","desc":"С 12:00 ДО 16:00 по будням, скидка -20% на Основное меню","date":"2026-10-28","time":"12:00 - 16:00","emoji":"","media":[{"type":"image","src":"public/images/-20.jpg"}]}];
-    if (content?.hero) document.querySelectorAll('#hero video, #heroMobile video').forEach(video => { video.src = content.hero; });
+    const mobileHero = matchMedia('(max-width: 900px)');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    function syncHeroVideo() {
+      const active = mobileHero.matches ? '#heroMobile' : '#hero';
+      for (const video of document.querySelectorAll('#hero video, #heroMobile video')) {
+        const enabled = video.closest(active) && !reducedMotion.matches && !document.documentElement.classList.contains('vision-mode');
+        if (enabled && !video.hasAttribute('src')) video.src = content?.hero || '/public/video/hero.MP4';
+        if (enabled) video.play().catch(() => {});
+        else video.pause();
+      }
+    }
+    mobileHero.addEventListener('change', syncHeroVideo);
+    reducedMotion.addEventListener('change', syncHeroVideo);
+    window.addEventListener('load', syncHeroVideo, {once:true});
+    document.addEventListener('visionmodechange', syncHeroVideo);
 
     // ============ CART STATE ============
     let cart = [];
     const MIN_ORDER = 1490;
+    const dishPlaceholder = '<span class="dish-placeholder" aria-hidden="true"></span>';
+    function catalogPhoto(dish) {
+      return dish.image ? `<img src="${escapeMenuText(dish.image)}" alt="" loading="lazy" decoding="async">` : dishPlaceholder;
+    }
 
     function tagLabel(tag) {
       return { hit: 'Хит', new: 'Новинка', veg: 'Веган' }[tag] || '';
@@ -2147,10 +2168,10 @@
     // ============ RENDER DESKTOP MENU ============
     const menuGrid = document.getElementById('menuGrid');
     if (menuGrid) {
-      menuGrid.innerHTML = menu.map((dish, i) => `
-        <div class="dish-card" role="button" tabindex="0" data-dish-id="${dish.id}" aria-label="Подробнее: ${escapeMenuText(dish.name)}" data-tag="${dish.tag || ''}" data-cat="${dish.cat || ''}" style="animation-delay:${0.05 + i * 0.05}s">
+      menuGrid.innerHTML = menu.map(dish => `
+        <div class="dish-card" role="button" tabindex="0" data-dish-id="${dish.id}" aria-label="Подробнее: ${escapeMenuText(dish.name)}" data-tag="${dish.tag || ''}" data-cat="${dish.cat || ''}">
           ${dish.tag ? `<span class="dish-tag ${dish.tag}">${tagLabel(dish.tag)}</span>` : ''}
-          <div class="dish-img">${dish.image ? `<img src="${dish.image}" alt="${escapeMenuText(dish.name)}" loading="lazy">` : (dish.emoji || '🍽')}</div>
+          <div class="dish-img">${catalogPhoto(dish)}</div>
           <div>
             <div class="dish-name">${escapeMenuText(dish.name)}</div>
             <div class="dish-desc">${escapeMenuText(dish.desc)}</div>
@@ -2448,9 +2469,9 @@
         return;
       }
 
-      list.innerHTML = items.map((dish, i) => `
-        <div class="dish-row" role="button" tabindex="0" data-dish-id="${dish.id}" aria-label="Подробнее: ${escapeMenuText(dish.name)}" style="animation-delay:${i * 0.05}s">
-          <div class="dish-row-img">${dish.image ? `<img src="${dish.image}" alt="${escapeMenuText(dish.name)}" loading="lazy">` : (dish.emoji || '🍽')}</div>
+      list.innerHTML = items.map(dish => `
+        <div class="dish-row" role="button" tabindex="0" data-dish-id="${dish.id}" aria-label="Подробнее: ${escapeMenuText(dish.name)}">
+          <div class="dish-row-img">${catalogPhoto(dish)}</div>
           <div class="dish-row-info">
             <div class="dish-row-name">${escapeMenuText(dish.name)}</div>
             <div class="dish-row-desc">${escapeMenuText(dish.desc)}</div>
@@ -2474,12 +2495,13 @@
     const dishDetailOverlay = document.getElementById('dishDetailOverlay');
     let activeDishId = null, dishDetailTrigger = null, previousBodyOverflow = '';
     function fillDishImage(container, dish) {
-      container.replaceChildren();
+      container.innerHTML = dishPlaceholder;
       if (dish.image) {
-        const image = document.createElement('img'); image.src = dish.image; image.alt = dish.name;
-        image.onerror = () => { container.textContent = dish.emoji || '🍽'; };
+        const image = document.createElement('img'); image.alt = dish.name; image.decoding='async';
+        image.onerror = () => image.remove();
+        image.src = dish.image;
         container.append(image);
-      } else container.textContent = dish.emoji || '🍽';
+      }
     }
     let dishDetailQuantity = 1;
     let selectedRecommendations = new Map();
@@ -2501,7 +2523,8 @@
       const nutrition = document.getElementById('dishNutrition');
       nutrition.open = false;
       nutrition.hidden = !dish.nutrition || !dish.grams;
-      document.getElementById('dishDetailWeight').textContent = '≈ ' + dish.grams + ' г · КБЖУ';
+      document.getElementById('dishDetailWeight').textContent = (dish.nutritionVerified ? '' : '≈ ') + dish.grams + ' г · КБЖУ';
+      document.getElementById('dishNutritionNote').hidden = dish.nutritionVerified === true;
       const rows = document.getElementById('dishNutritionRows');
       rows.replaceChildren();
       if (!nutrition.hidden) ['Калории, ккал','Белки, г','Жиры, г','Углеводы, г'].forEach((label, index) => {
@@ -2597,7 +2620,7 @@
         } else {
           itemsEl.innerHTML = cart.map(item => `
             <div class="cart-item">
-              <div class="cart-item-img">${item.image ? `<img src="${item.image}" alt="${escapeMenuText(item.name)}" loading="lazy">` : (item.emoji || '🍽')}</div>
+              <div class="cart-item-img">${catalogPhoto(item)}</div>
               <div class="cart-item-info">
                 <div class="cart-item-name">${escapeMenuText(item.name)}</div>
                 <div class="cart-item-price">${item.price} ₽</div>
@@ -2651,6 +2674,7 @@
 
     // ============ БРОНИРОВАНИЕ ============
     window.openBooking = function(eventDate = null) {
+      if (content?.bookingReady === false) { showToast('Бронирование на сайте пока недоступно. Позвоните в ресторан.', '☎'); return; }
       document.getElementById('bookingOverlay').classList.add('open');
       document.body.style.overflow = 'hidden';
 
@@ -2698,36 +2722,24 @@
       document.querySelectorAll('[data-fulfillment-info]').forEach(info => { info.textContent = fulfillmentMode === 'pickup' ? 'Самовывоз: Центральный бульвар, д. 4, 6 этаж' : 'Доставка по Орехово-Зуеву'; });
     }
     document.querySelectorAll('[data-fulfillment]').forEach(button => button.addEventListener('click', () => changeFulfillment(button.dataset.fulfillment)));
-    let addressMap = null, addressMarker = null, mapRequest = 0, addressMapType = null, mapInitPromise = null;
+    let addressMap = null, addressMarker = null, mapRequest = 0, mapInitPromise = null;
     function removeAddressMarker() {
       if (!addressMap || !addressMarker) return;
-      if (addressMapType === 'yandex3') addressMap.removeChild(addressMarker);
-      else if (addressMapType === 'yandex') addressMap.geoObjects.remove(addressMarker);
-      else addressMap.removeLayer(addressMarker);
+      addressMap.removeChild(addressMarker);
       addressMarker = null;
     }
     function setAddressMarker(lat, lon) {
       if (!addressMap || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
-      if (addressMapType === 'yandex3') {
-        if (addressMarker) addressMarker.update({coordinates:[lon,lat]});
-        else { const pin=document.createElement('div'); pin.className='ymap-pin'; addressMarker=new ymaps3.YMapMarker({coordinates:[lon,lat]},pin); addressMap.addChild(addressMarker); }
-        addressMap.update({location:{center:[lon,lat],zoom:17}});
-      } else if (addressMapType === 'yandex') {
-        if (addressMarker) addressMarker.geometry.setCoordinates([lat, lon]);
-        else { addressMarker = new ymaps.Placemark([lat, lon], {}, { preset: 'islands#greenDotIcon' }); addressMap.geoObjects.add(addressMarker); }
-        addressMap.setCenter([lat, lon], 17);
-      } else {
-        if (addressMarker) addressMarker.setLatLng([lat, lon]);
-        else addressMarker = L.circleMarker([lat, lon], { radius:8, color:'#fff', weight:2, fillColor:'#3ea56a', fillOpacity:1 }).addTo(addressMap);
-        addressMap.setView([lat, lon], 17);
-      }
+      if (addressMarker) addressMarker.update({coordinates:[lon,lat]});
+      else { const pin=document.createElement('div'); pin.className='ymap-pin'; addressMarker=new ymaps3.YMapMarker({coordinates:[lon,lat]},pin); addressMap.addChild(addressMarker); }
+      addressMap.update({location:{center:[lon,lat],zoom:17}});
     }
     async function handleAddressMapClick(lat, lon) {
       const status = document.getElementById('addressMapStatus');
       const request = ++mapRequest; addressSequence++; clearTimeout(addressTimer); addressSuggestions.hidden = true;
       status.textContent = 'Ищем ближайший дом…';
       try {
-        const response = await fetch('/api/address-geolocate?lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lon));
+        const response = await fetch('/api/address-geolocate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({lat,lon}), signal:AbortSignal.timeout(10000)});
         const data = await response.json(); if (request !== mapRequest) return;
         if (!response.ok || !data.address) { status.textContent = 'Дом не найден. Нажмите ближе к дому в Орехово-Зуеве или введите адрес.'; return; }
         addressInput.value = data.address; addressSelected = true; addressSuggestions.hidden = true; addressMessage.textContent = '';
@@ -2737,15 +2749,17 @@
     }
     async function loadYandexMaps() {
       try {
-        const response = await fetch('/api/map-config');
+        const response = await fetch('/api/map-config', {signal:AbortSignal.timeout(5000)});
         if (!response.ok) throw new Error('Не удалось получить настройки карты');
         const config = await response.json();
         if (!config.yandexMapsKey) throw new Error('Ключ Яндекс Карт не настроен');
         await new Promise((resolve, reject) => {
           const script = document.createElement('script');
           script.src = 'https://api-maps.yandex.ru/v3/?lang=ru_RU&apikey=' + encodeURIComponent(config.yandexMapsKey);
-          script.onload = resolve; script.onerror = () => reject(new Error('Не удалось загрузить скрипт Яндекс Карт')); document.head.appendChild(script);
-          setTimeout(() => reject(new Error('Map loading timed out')), 10000);
+          const timeout=setTimeout(()=>{script.remove();reject(new Error('Map loading timed out'));},8000);
+          script.onload=()=>{clearTimeout(timeout);resolve();};
+          script.onerror=()=>{clearTimeout(timeout);script.remove();reject(new Error('Не удалось загрузить скрипт Яндекс Карт'));};
+          document.head.appendChild(script);
         });
         if (typeof ymaps3 === 'undefined') throw new Error('JavaScript API Яндекс Карт не предоставил объект ymaps3');
         await Promise.race([ymaps3.ready, new Promise((_, reject) => setTimeout(() => reject(new Error('Map initialization timed out')), 10000))]);
@@ -2756,22 +2770,16 @@
       const status = document.getElementById('addressMapStatus');
       if (!addressMap && !mapInitPromise) mapInitPromise = (async () => {
         if (await loadYandexMaps()) {
-          addressMapType = 'yandex3';
-          addressMap = new ymaps3.YMap(document.getElementById('addressMap'), { location:{center:[38.973,55.806],zoom:13}, theme:'dark' });
-          addressMap.addChild(new ymaps3.YMapDefaultSchemeLayer());
-          addressMap.addChild(new ymaps3.YMapDefaultFeaturesLayer());
-          addressMap.addChild(new ymaps3.YMapListener({layer:'any', onClick: (object, event) => { if (event.coordinates) handleAddressMapClick(event.coordinates[1],event.coordinates[0]); }}));
-        } else if (window.L) {
-          addressMapType = 'leaflet';
-          addressMap = L.map('addressMap', { scrollWheelZoom:false }).setView([55.806, 38.973], 13);
-          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(addressMap);
-          addressMap.on('click', event => handleAddressMapClick(event.latlng.lat, event.latlng.lng));
+          const map = new ymaps3.YMap(document.getElementById('addressMap'), { location:{center:[38.973,55.806],zoom:13}, theme:'dark' });
+          map.addChild(new ymaps3.YMapDefaultSchemeLayer());
+          map.addChild(new ymaps3.YMapDefaultFeaturesLayer());
+          map.addChild(new ymaps3.YMapListener({layer:'any', onClick: (object, event) => { if (event.coordinates) handleAddressMapClick(event.coordinates[1],event.coordinates[0]); }}));
+          addressMap = map;
         }
       })().catch(error => { console.warn('Yandex map creation failed:', error && error.message); addressMap = null; });
       if (mapInitPromise) await mapInitPromise;
       if (!addressOverlay.classList.contains('open')) return;
-      if (!addressMap) { status.textContent = 'Не удалось загрузить карту. Введите адрес в поле выше.'; mapInitPromise = null; return; }
-      setTimeout(() => { if (addressMapType === 'yandex') addressMap.container.fitToViewport(); else if (addressMapType === 'leaflet') addressMap.invalidateSize(); }, 50);
+      if (!addressMap) { status.textContent = 'Яндекс Карты недоступны. Укажите адрес в поле выше.'; mapInitPromise = null; }
     }
     function renderProfileAddresses() {
       const container = document.getElementById('profileAddresses'); container.replaceChildren();
@@ -2811,7 +2819,7 @@
       if (query.length < 3) return;
       addressTimer = setTimeout(async () => {
         try {
-          const response = await fetch('/api/address-suggestions?q=' + encodeURIComponent(query));
+          const response = await fetch('/api/address-suggestions', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({q:query}), signal:AbortSignal.timeout(10000)});
           const data = await response.json(); if (seq !== addressSequence) return;
           if (!response.ok) throw new Error();
           addressSuggestions.replaceChildren();
@@ -2961,6 +2969,7 @@
 
     // ============ ВХОД / ТЕЛЕФОН ============
     window.openLogin = function() {
+      if (content?.loginReady === false) { showToast('Вход по телефону пока недоступен.', '☎'); return; }
       if (profilePhone) { openProfile(); return; }
       document.getElementById('loginOverlay').classList.add('open');
       document.body.style.overflow = 'hidden';
@@ -3167,6 +3176,8 @@
       document.getElementById('legalListView').hidden=false;
     };
     window.openLegalDocument = function(title) {
+      const documentKeys = {'Договор с рестораном':'contract','Пользовательское соглашение':'terms','Политика конфиденциальности':'privacy','Условия обработки персональных данных':'processing'};
+      document.getElementById('legalDocumentText').textContent = content?.legal?.[documentKeys[title]] || 'Документ пока не опубликован.';
       document.getElementById('legalListView').hidden=true;
       document.getElementById('legalDocumentTitle').textContent=title;
       document.getElementById('legalDocumentView').hidden=false;
@@ -3184,7 +3195,21 @@
     };
 
     // ============ ОТПРАВКА В TELEGRAM ============
-    const TG_ENDPOINT = '/api/send';
+    const pendingSubmissions = new Map();
+    async function sendRequest(payload) {
+      const key = JSON.stringify(payload);
+      if (!pendingSubmissions.has(key)) {
+        if (pendingSubmissions.size >= 16) pendingSubmissions.delete(pendingSubmissions.keys().next().value);
+        pendingSubmissions.set(key, crypto.randomUUID());
+      }
+      const response = await fetch('/api/send', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        signal:AbortSignal.timeout(12000),
+        body:JSON.stringify({...payload,requestId:pendingSubmissions.get(key)})
+      });
+      if (response.ok) pendingSubmissions.delete(key);
+      return response;
+    }
 
     window.submitBooking = async function(e) {
       e.preventDefault();
@@ -3200,17 +3225,13 @@
       btn.disabled = true;
 
       try {
-        const res = await fetch(TG_ENDPOINT, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        const res = await sendRequest({
             type: 'booking',
             name: name,
             phone: phone,
             date: date,
             time: time,
             guests: guests
-          })
         });
 
         if (res.ok) {
@@ -3233,17 +3254,17 @@
     };
 
     const ordersOverlay=document.getElementById('ordersOverlay');
-    const orderHistoryKey='restaurant-order-history-v1';
+    const orderHistoryKey=()=>profilePhone ? 'restaurant-order-history:'+profilePhone : 'restaurant-order-history-v1';
     let ordersTrigger=null;
     function loadOrderHistory() {
-      try { const data=JSON.parse(localStorage.getItem(orderHistoryKey)||'[]'); return Array.isArray(data)?data:[]; }
+      try { const data=JSON.parse(localStorage.getItem(orderHistoryKey())||'[]'); return Array.isArray(data)?data:[]; }
       catch (_) { return []; }
     }
     function saveOrderHistory(items,total,mode) {
       try {
         const orders=loadOrderHistory();
         orders.unshift({date:new Date().toISOString(),items:items.map(item=>({name:item.name,qty:item.qty,price:item.price})),total,mode});
-        localStorage.setItem(orderHistoryKey,JSON.stringify(orders.slice(0,50)));
+        localStorage.setItem(orderHistoryKey(),JSON.stringify(orders.slice(0,50)));
       } catch (_) { showToast('Заказ отправлен, но история на устройстве не сохранилась','⚠️'); }
     }
     window.openOrders=function() {
@@ -3310,6 +3331,7 @@
     }));
     document.addEventListener('click',event=>{if(!event.target.closest('.checkout-payment-picker'))closeCheckoutPayment();});
     window.checkout = function() {
+      if (content?.checkoutReady === false) { showToast('Заказ на сайте пока недоступен. Позвоните в ресторан.', '☎'); return; }
       const total=cart.reduce((sum,item)=>sum+item.price*item.qty,0);
       if(total<MIN_ORDER){ showToast('Добавьте ещё '+(MIN_ORDER-total)+' ₽ для заказа','🛒'); return; }
       checkoutForm.reset(); updateCheckoutPeople(1); checkoutPayment.value=''; document.getElementById('checkoutPaymentText').textContent='Выберите способ'; closeCheckoutPayment();
@@ -3347,13 +3369,13 @@
       if(subtotal<MIN_ORDER){error.textContent='Минимальная сумма заказа — '+MIN_ORDER+' ₽.'; error.hidden=false; return;}
       const btn=document.getElementById('checkoutSubmit'); btn.disabled=true; btn.textContent='Отправка…';
       try {
-        const res=await fetch(TG_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-          type:'order',fulfillment:fulfillmentMode,lines:cart.map(({id,qty})=>({id,qty})),items:cart.map(item=>item.name+' x'+item.qty+' = '+(item.price*item.qty)+' ₽').join('\n'),subtotal,total:subtotal,
+        const res=await sendRequest({
+          type:'order',fulfillment:fulfillmentMode,lines:cart.map(({id,qty})=>({id,qty})),total:subtotal,
           name,phone,address:fulfillmentMode==='delivery'?address:'',floor:fulfillmentMode==='delivery'?document.getElementById('checkoutFloor').value.trim():'',
           entrance:fulfillmentMode==='delivery'?document.getElementById('checkoutEntrance').value.trim():'',intercom:fulfillmentMode==='delivery'?document.getElementById('checkoutIntercom').value.trim():'',
           people:Number(document.getElementById('checkoutPeople').value),payment:document.getElementById('checkoutPayment').value,
           comment:document.getElementById('checkoutComment').value.trim()
-        })});
+        });
         if(res.status===409){error.textContent='Цены в меню изменились. Обновите страницу и соберите заказ снова.'; error.hidden=false; return;}
         if(!res.ok) throw new Error('Order request failed');
         saveOrderHistory(cart,subtotal,fulfillmentMode);
@@ -3744,104 +3766,6 @@
     window.addEventListener('resize', updateActiveLink);
     updateActiveLink();
 
-    // ============ LIQUID GLASS ============
-    function createDisplacementMap(el) {
-      const rect = el.getBoundingClientRect();
-      const w = Math.round(rect.width), h = Math.round(rect.height);
-      if (w < 4 || h < 4) return null;
-      const canvas = document.createElement('canvas');
-      canvas.width = w; canvas.height = h;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx) return null;
-      const imageData = ctx.createImageData(w, h);
-      const data = imageData.data;
-      let radius = parseFloat(window.getComputedStyle(el).borderRadius) || 22;
-      radius = Math.min(radius, w / 2, h / 2);
-      const cx = w / 2, cy = h / 2;
-      const hw = w / 2 - radius, hh = h / 2 - radius;
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const idx = (y * w + x) * 4;
-          const dx = Math.abs(x - cx) - hw;
-          const dy = Math.abs(y - cy) - hh;
-          const d = Math.sqrt(Math.max(dx, 0) ** 2 + Math.max(dy, 0) ** 2) - radius;
-          let gx = 0, gy = 0;
-          if (Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) {
-            const len = Math.sqrt(dx * dx + dy * dy) || 1;
-            gx = dx / len; gy = dy / len;
-          }
-          let strength = 0;
-          if (d < 0) {
-            const normDist = Math.min(1, Math.max(0, -d / radius));
-            strength = (1 - normDist) * (1 - normDist);
-          }
-          strength = Math.min(1, strength * 1.2);
-          data[idx] = Math.max(0, Math.min(255, Math.round(gx * strength * 127 + 128)));
-          data[idx + 1] = Math.max(0, Math.min(255, Math.round(gy * strength * 127 + 128)));
-          data[idx + 2] = 128;
-          data[idx + 3] = 255;
-        }
-      }
-      ctx.putImageData(imageData, 0, 0);
-      return canvas.toDataURL('image/png');
-    }
-
-    const supportsSvgFilter = (() => {
-      const div = document.createElement('div');
-      div.style.backdropFilter = 'url(#test)';
-      return div.style.backdropFilter !== '';
-    })();
-
-    const svgNS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(svgNS, 'svg');
-    svg.setAttribute('width', '0'); svg.setAttribute('height', '0');
-    svg.style.position = 'absolute';
-    svg.style.pointerEvents = 'none';
-    document.body.appendChild(svg);
-
-    const liquidEls = document.querySelectorAll('[data-liquid]');
-    let idCounter = 0;
-    liquidEls.forEach((el) => {
-      const dataUrl = createDisplacementMap(el);
-      if (!dataUrl) return;
-      const filterId = `liquid-${idCounter++}`;
-      const filter = document.createElementNS(svgNS, 'filter');
-      filter.setAttribute('id', filterId);
-      filter.setAttribute('x', '0'); filter.setAttribute('y', '0');
-      filter.setAttribute('width', '100%'); filter.setAttribute('height', '100%');
-      filter.setAttribute('filterUnits', 'objectBoundingBox');
-      filter.setAttribute('color-interpolation-filters', 'sRGB');
-      const feImage = document.createElementNS(svgNS, 'feImage');
-      feImage.setAttribute('href', dataUrl);
-      feImage.setAttribute('result', 'displacementMap');
-      feImage.setAttribute('x', '0'); feImage.setAttribute('y', '0');
-      feImage.setAttribute('width', '100%'); feImage.setAttribute('height', '100%');
-      feImage.setAttribute('preserveAspectRatio', 'none');
-      const feDisplacement = document.createElementNS(svgNS, 'feDisplacementMap');
-      feDisplacement.setAttribute('in', 'SourceGraphic');
-      feDisplacement.setAttribute('in2', 'displacementMap');
-      feDisplacement.setAttribute('scale', '8');
-      feDisplacement.setAttribute('xChannelSelector', 'R');
-      feDisplacement.setAttribute('yChannelSelector', 'G');
-      filter.appendChild(feImage);
-      filter.appendChild(feDisplacement);
-      svg.appendChild(filter);
-      if (supportsSvgFilter) {
-        el.style.backdropFilter = `url(#${filterId}) blur(0.3px) saturate(1.3)`;
-        el.style.webkitBackdropFilter = `url(#${filterId}) blur(0.3px) saturate(1.3)`;
-      }
-    });
-
-    // ============ COOKIE CONSENT ============
-    const cookieBanner = document.getElementById('cookieBanner');
-    if (!localStorage.getItem('cookie-consent')) cookieBanner.hidden = false;
-    function saveCookieChoice(choice) {
-      localStorage.setItem('cookie-consent', choice);
-      cookieBanner.hidden = true;
-    }
-    document.getElementById('acceptCookies').addEventListener('click', () => saveCookieChoice('accepted'));
-    document.getElementById('rejectCookies').addEventListener('click', () => saveCookieChoice('rejected'));
-
     // ============ INIT ============
     updateCart();
     renderTimeSlots();
@@ -3855,6 +3779,7 @@
   const key = 'restaurant-vision-mode';
   function applyVisionMode(enabled) {
     document.documentElement.classList.toggle('vision-mode', enabled);
+    document.dispatchEvent(new Event('visionmodechange'));
     toggles.forEach(button => button.setAttribute('aria-pressed', String(enabled)));
   }
   try { applyVisionMode(localStorage.getItem(key) === 'on'); } catch (_) {}

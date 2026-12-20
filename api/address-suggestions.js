@@ -1,6 +1,7 @@
 export default async function handler(req, res) {
-  if (req.method !== 'GET') return res.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
-  const query = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 150) : '';
+  if (!['GET','POST'].includes(req.method)) return res.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
+  const value = req.method === 'POST' ? req.body?.q : req.query?.q;
+  const query = typeof value === 'string' ? value.trim().slice(0, 150) : '';
   if (query.length < 3) return res.status(200).json({ suggestions: [] });
   const token = process.env.DADATA_API_KEY;
   if (!token) return res.status(503).json({ error: 'ADDRESS_SERVICE_NOT_CONFIGURED' });
