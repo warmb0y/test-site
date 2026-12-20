@@ -9,14 +9,18 @@ import verifyCode from './api/verify-code.js';
 import suggest from './api/address-suggestions.js';
 import locate from './api/address-geolocate.js';
 import mapConfig from './api/map-config.js';
+import { previewGate } from './preview.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const dir = resolve(process.env.DATA_DIR || resolve(root, 'data'));
 mkdirSync(resolve(dir, 'uploads'), {recursive:true, mode:0o700});
+const preview = process.env.SITE_MODE === 'preview';
+if (process.env.SITE_MODE && !['preview','live'].includes(process.env.SITE_MODE)) throw new Error('SITE_MODE must be preview or live');
 const db = new DatabaseSync(resolve(dir,'site.sqlite'));
-db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS content (id INTEGER PRIMARY KEY, version INTEGER NOT NULL, json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, type TEXT NOT NULL, created TEXT NOT NULL, payload TEXT NOT NULL, notified INTEGER DEFAULT 0);');
-db.exec('CREATE TABLE IF NOT EXISTS submissions (id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL);');
-const production = process.env.NODE_ENV === 'production';
+const requestsDb = preview ? new DatabaseSync(resolve(dir,'preview-requests.sqlite')) : db;
+db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS content (id INTEGER PRIMARY KEY, version INTEGER NOT NULL, json TEXT NOT NULL);');
+requestsDb.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, type TEXT NOT NULL, created TEXT NOT NULL, payload TEXT NOT NULL, notified INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS submissions (id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL);');
+const production = process.env.NODE_ENV === 'production' && !preview;
 const legalFields = ['operator','registration','address','email','contract','terms','privacy','processing'];
 const documentTitles = {contract:'Договор с рестораном',terms:'Пользовательское соглашение',privacy:'Политика обработки персональных данных',processing:'Условия обработки персональных данных'};
 const legalReady = data => legalFields.every(key => typeof data.legal?.[key] === 'string' && data.legal[key].trim());
@@ -34,7 +38,7 @@ function publicSnapshot() {
     production,
     bookingReady: !production || Boolean(legalReady(data)),
     checkoutReady: !production || ordersReady(data),
-    loginReady: !production || Boolean(legalReady(data) && process.env.ENABLE_TELEGRAM_LOGIN === '1' && process.env.TELEGRAM_GATEWAY_TOKEN),
+    loginReady: !preview && (!production || Boolean(legalReady(data) && process.env.ENABLE_TELEGRAM_LOGIN === '1' && process.env.TELEGRAM_GATEWAY_TOKEN)),
     menu: production ? data.menu.map(dish => {
       if (dish.nutritionVerified === true) return dish;
       const {grams, nutrition, ...publicDish} = dish;
@@ -152,7 +156,7 @@ async function acceptRequest(req,res) {
   const id=data.requestId ?? randomUUID();
   if(typeof id!=='string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)) return json(res,400,{error:'INVALID_REQUEST_ID'});
   const fingerprint=hash(JSON.stringify(data)).toString('hex');
-  const previous=db.prepare('SELECT fingerprint FROM submissions WHERE id=?').get(id);
+  const previous=requestsDb.prepare('SELECT fingerprint FROM submissions WHERE id=?').get(id);
   if(previous) return previous.fingerprint===fingerprint ? json(res,200,{ok:true,id}) : json(res,409,{error:'REQUEST_ID_REUSED'});
   const current=snapshot();
   if(production && !(data.type==='order' ? ordersReady(current) : legalReady(current))) return json(res,503,{error:'REQUESTS_UNAVAILABLE'});
@@ -186,17 +190,17 @@ async function acceptRequest(req,res) {
       !/^(?:1[2-9]|2[0-3]):(?:00|30)$/.test(record.time)||!Number.isInteger(record.guests)||record.guests<1||record.guests>100)
       return json(res,400,{error:'INVALID_BOOKING'});
   }
-  db.exec('BEGIN IMMEDIATE');
+  requestsDb.exec('BEGIN IMMEDIATE');
   try {
-    db.prepare('INSERT INTO submissions VALUES(?,?)').run(id,fingerprint);
-    db.prepare('INSERT INTO requests(id,type,created,payload) VALUES(?,?,?,?)').run(id,type,new Date().toISOString(),JSON.stringify(record));
-    db.exec('COMMIT');
+    requestsDb.prepare('INSERT INTO submissions VALUES(?,?)').run(id,fingerprint);
+    requestsDb.prepare('INSERT INTO requests(id,type,created,payload) VALUES(?,?,?,?)').run(id,type,new Date().toISOString(),JSON.stringify(record));
+    requestsDb.exec('COMMIT');
   } catch(error) {
-    db.exec('ROLLBACK');
+    requestsDb.exec('ROLLBACK');
     throw error;
   }
   json(res,201,{ok:true,id});
-  if(process.env.TG_BOT_TOKEN && process.env.TG_CHAT_ID) {
+  if(!preview && process.env.TG_BOT_TOKEN && process.env.TG_CHAT_ID) {
     const message = type==='order'
       ? ['Новый заказ '+id, name, phone, record.fulfillment==='delivery'?'Доставка: '+record.address:'Самовывоз',
         ...['floor','entrance','intercom'].map((key,i)=>record[key] ? ['Этаж','Подъезд','Домофон'][i]+': '+record[key] : '').filter(Boolean),
@@ -209,7 +213,7 @@ async function acceptRequest(req,res) {
         method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(6000),
         body:JSON.stringify({chat_id:process.env.TG_CHAT_ID,text:process.env.TG_INCLUDE_REQUEST_DETAILS==='1' && !production ? message.slice(0,4000) : (type==='order'?'Новый заказ ':'Новая заявка на бронь ')+id+'. Подробности в панели управления.',...(thread?{message_thread_id:Number(thread)}:{})})
       });
-      if(response.ok && (await response.json()).ok) db.prepare('UPDATE requests SET notified=1 WHERE id=?').run(id);
+      if(response.ok && (await response.json()).ok) requestsDb.prepare('UPDATE requests SET notified=1 WHERE id=?').run(id);
     } catch { console.warn('Telegram notification failed for request',id); }
   }
 }
@@ -230,13 +234,14 @@ http.createServer({requestTimeout:30000,headersTimeout:10000},async(req,res)=>{
   res.setHeader('Permissions-Policy','camera=(), microphone=()');
   try {
     const url=new URL(req.url,'http://localhost'),path=decodeURIComponent(url.pathname),method=req.method;
+    if(preview && await previewGate(req,res,path,body,rate)) return;
     if(path==='/api/health'&&method==='GET') return json(res,200,{ok:true});
     if(path==='/api/content'&&method==='GET') return json(res,200,publicSnapshot());
     if(path.startsWith('/api/admin/')) {
       if(!rate(req,'admin',60)) return json(res,429,{error:'TOO_MANY_REQUESTS'});
       if(!isAdmin(req)) return json(res,401,{error:'LOGIN_REQUIRED'});
       if(path==='/api/admin/content'&&method==='GET') return json(res,200,snapshot());
-      if(path==='/api/admin/requests'&&method==='GET') return json(res,200,db.prepare('SELECT * FROM requests ORDER BY created DESC LIMIT 100').all().map(row=>({...row,payload:JSON.parse(row.payload)})));
+      if(path==='/api/admin/requests'&&method==='GET') return json(res,200,requestsDb.prepare('SELECT * FROM requests ORDER BY created DESC LIMIT 100').all().map(row=>({...row,payload:JSON.parse(row.payload)})));
       if(path==='/api/admin/content'&&method==='PUT'){
         const data=await readJson(req,512000);
         if(!data || !validContent(data))return json(res,400,{error:'INVALID_CONTENT'});
@@ -260,7 +265,7 @@ http.createServer({requestTimeout:30000,headersTimeout:10000},async(req,res)=>{
       return await acceptRequest(req,res);
     }
     if(Object.hasOwn(oldApi,path)){
-      if(production && ['/api/send-code','/api/verify-code','/api/check-code'].includes(path) && !publicSnapshot().loginReady) return json(res,503,{error:'LOGIN_UNAVAILABLE'});
+      if((preview || production) && ['/api/send-code','/api/verify-code','/api/check-code'].includes(path) && !publicSnapshot().loginReady) return json(res,503,{error:'LOGIN_UNAVAILABLE'});
       if(!rate(req,path,path==='/api/send-code'?3:30))return json(res,429,{error:'TOO_MANY_REQUESTS'});
       req.query=Object.fromEntries(url.searchParams);
       if(method==='POST')req.body=await readJson(req);
