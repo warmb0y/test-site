@@ -16,6 +16,10 @@ const dir = resolve(process.env.DATA_DIR || resolve(root, 'data'));
 mkdirSync(resolve(dir, 'uploads'), {recursive:true, mode:0o700});
 const preview = process.env.SITE_MODE === 'preview';
 if (process.env.SITE_MODE && !['preview','live'].includes(process.env.SITE_MODE)) throw new Error('SITE_MODE must be preview or live');
+const telegramBotToken = (preview ? process.env.PREVIEW_TG_BOT_TOKEN : undefined) || process.env.TG_BOT_TOKEN;
+const telegramChatId = preview ? process.env.PREVIEW_TG_CHAT_ID?.trim() : process.env.TG_CHAT_ID?.trim();
+const telegramNotificationsEnabled = Boolean(telegramBotToken && telegramChatId &&
+  (!preview || telegramChatId !== process.env.TG_CHAT_ID?.trim()));
 const db = new DatabaseSync(resolve(dir,'site.sqlite'));
 const requestsDb = preview ? new DatabaseSync(resolve(dir,'preview-requests.sqlite')) : db;
 db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS content (id INTEGER PRIMARY KEY, version INTEGER NOT NULL, json TEXT NOT NULL);');
@@ -38,7 +42,8 @@ function publicSnapshot() {
     production,
     bookingReady: !production || Boolean(legalReady(data)),
     checkoutReady: !production || ordersReady(data),
-    loginReady: !preview && (!production || Boolean(legalReady(data) && process.env.ENABLE_TELEGRAM_LOGIN === '1' && process.env.TELEGRAM_GATEWAY_TOKEN)),
+    loginReady: preview ? Boolean(process.env.TELEGRAM_GATEWAY_TOKEN?.trim()) :
+      !production || Boolean(legalReady(data) && process.env.ENABLE_TELEGRAM_LOGIN === '1' && process.env.TELEGRAM_GATEWAY_TOKEN),
     menu: production ? data.menu.map(dish => {
       if (dish.nutritionVerified === true) return dish;
       const {grams, nutrition, ...publicDish} = dish;
@@ -200,20 +205,24 @@ async function acceptRequest(req,res) {
     throw error;
   }
   json(res,201,{ok:true,id});
-  if(!preview && process.env.TG_BOT_TOKEN && process.env.TG_CHAT_ID) {
-    const message = type==='order'
+  if(telegramNotificationsEnabled) {
+    const summary=(type==='order'?'Новый заказ ':'Новая заявка на бронь ')+id+'. Подробности в панели управления.';
+    const details = type==='order'
       ? ['Новый заказ '+id, name, phone, record.fulfillment==='delivery'?'Доставка: '+record.address:'Самовывоз',
         ...['floor','entrance','intercom'].map((key,i)=>record[key] ? ['Этаж','Подъезд','Домофон'][i]+': '+record[key] : '').filter(Boolean),
         ...record.lines.map(line=>line.name+' × '+line.qty+' = '+(line.qty*line.price)+' ₽'), 'Итого: '+record.total+' ₽',
         'Персон: '+record.people,record.payment==='cash'?'Наличными':'Картой при получении',record.comment].join('\n')
       : ['Заявка на бронь '+id,name,phone,record.date+' '+record.time,'Гостей: '+record.guests].join('\n');
-    const thread=process.env[type==='order'?'TG_THREAD_ORDER':'TG_THREAD_BOOKING'];
+    const message=preview ? '[ТЕСТ] '+summary :
+      process.env.TG_INCLUDE_REQUEST_DETAILS==='1' && !production ? details.slice(0,4000) : summary;
+    const thread=preview ? process.env.PREVIEW_TG_THREAD_ID : process.env[type==='order'?'TG_THREAD_ORDER':'TG_THREAD_BOOKING'];
     try {
-      const response=await fetch('https://api.telegram.org/bot'+process.env.TG_BOT_TOKEN+'/sendMessage',{
+      const response=await fetch('https://api.telegram.org/bot'+telegramBotToken+'/sendMessage',{
         method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(6000),
-        body:JSON.stringify({chat_id:process.env.TG_CHAT_ID,text:process.env.TG_INCLUDE_REQUEST_DETAILS==='1' && !production ? message.slice(0,4000) : (type==='order'?'Новый заказ ':'Новая заявка на бронь ')+id+'. Подробности в панели управления.',...(thread?{message_thread_id:Number(thread)}:{})})
+        body:JSON.stringify({chat_id:telegramChatId,text:message,...(thread?{message_thread_id:Number(thread)}:{})})
       });
       if(response.ok && (await response.json()).ok) requestsDb.prepare('UPDATE requests SET notified=1 WHERE id=?').run(id);
+      else console.warn('Telegram notification rejected for request',id,'HTTP',response.status);
     } catch { console.warn('Telegram notification failed for request',id); }
   }
 }
